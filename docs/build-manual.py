@@ -470,13 +470,20 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
         f"zmienione pokazywane jako {M('nazwa=#rrggbb')}. Zapis wysyła 512-bajtową stronę z nowymi "
         "490 bajtami palet i zachowanym ogonem (w tym 5a a5 na 506), weryfikuje odczytem zwrotnym, "
         f"potem ponownie wysyła niezmieniony blok LED ({M('0x04')}), też weryfikowany. "
-        f"{M('--reset')} przywraca fabryczne kolory wszystkich palet albo jednej wskazanej.",
+        f"{M('--reset')} przywraca fabryczne kolory wszystkich palet albo jednej wskazanej. "
+        "Nazwane efekty (indeks palety): 1 static, 2 breathing, 3 spectrum, 4 ripple-row, 5 raindrops, "
+        "6 wave, 7 ripple, 8 twinkle, 10 snake, 11 stream, 12 reactive, 13 center-wave, "
+        "15 rainbow-wheel, 16 waterfall, 17 center-flash; indeksy 0, 9, 14, 18–22 to efekty firmware "
+        "bez nazwy (hw0, hw9, hw14, hw18–hw22). Efekt 32 (custom) nie ma palety — używa tabeli per-key.",
         f"<b>Motywy per-key</b> ({M('0x86')} odczyt / {M('0x06')} zapis): 23 gradientowe motywy z "
         f"{M('aula-f75-hub')} (np. synthwave, cyberpunk, dracula, matrix, ocean, fire, galaxy, nord, "
         "catppuccin, gruvbox, royal) liczone z geometrii 126 klawiszy (80 z podświetleniem). "
         "Zastosowanie motywu ustawia efekt custom (32) w bloku LED (0x84/0x04, zmieniany tylko bajt "
         "10) i zapisuje 378-bajtową tabelę R×126, G×126, B×126, z odczytem zwrotnym. "
-        f"{M('presets')} (lub {M('preset')} bez nazwy) tylko listuje motywy i nie wymaga klawiatury.",
+        f"{M('presets')} (lub {M('preset')} bez nazwy) tylko listuje motywy i nie wymaga klawiatury. "
+        "Wszystkie 23 motywy: synthwave, cyberpunk, dracula, matrix, sunset, volcano, aurora, "
+        "miami-vice, toxic, rainbow, ocean, fire, forest, sakura, frost, vaporwave, galaxy, supernova, "
+        "nord, tokyo-night, catppuccin, gruvbox, royal (pełne opisy wypisuje presets).",
         f"{M('preset --show NAZWA')} rysuje w terminalu układ klawiatury (80 podświetlanych "
         "klawiszy) w kolorach motywu — bez łączenia z klawiaturą i bez zapisu.",
         "Zmiany świateł nie tworzą kopii w ~/aula-backup/; przy błędzie odczytu zwrotnego skrypt "

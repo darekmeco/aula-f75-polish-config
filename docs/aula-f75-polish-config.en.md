@@ -342,14 +342,24 @@ aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme c
   sends the 512-byte page with the new 490 palette bytes and the preserved tail
   (including `5a a5` at 506), verifies it by read-back, then re-sends the
   unchanged LED block (`0x04`), also verified. `--reset` restores factory colors
-  for all palettes or one selected palette.
+  for all palettes or one selected palette. Named effects (palette index):
+  `1` static, `2` breathing, `3` spectrum, `4` ripple-row, `5` raindrops,
+  `6` wave, `7` ripple, `8` twinkle, `10` snake, `11` stream, `12` reactive,
+  `13` center-wave, `15` rainbow-wheel, `16` waterfall, `17` center-flash;
+  indices `0`, `9`, `14`, `18`–`22` are unnamed firmware effects (`hw0`, `hw9`,
+  `hw14`, `hw18`–`hw22`). Effect `32` (`custom`) has no palette — it uses the
+  per-key table from themes.
 - **Per-key themes** (`0x86` read / `0x06` write): 23 gradient themes from
   `aula-f75-hub` (e.g. `synthwave`, `cyberpunk`, `dracula`, `matrix`, `ocean`,
   `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`, `royal`) computed from the
   geometry of 126 keys (80 with LEDs). Applying a theme sets the `custom` effect
   (32) in the LED block (`0x84`/`0x04`, only byte 10 changes) and writes the
   378-byte table R×126, G×126, B×126, verified by read-back. `presets` (or
-  `preset` without a name) only lists themes and needs no keyboard.
+  `preset` without a name) only lists themes and needs no keyboard. All 23
+  themes: synthwave, cyberpunk, dracula, matrix, sunset, volcano, aurora,
+  miami-vice, toxic, rainbow, ocean, fire, forest, sakura, frost, vaporwave,
+  galaxy, supernova, nord, tokyo-night, catppuccin, gruvbox, royal (full
+  descriptions are printed by `presets`).
 - `preset --show NAME` draws the keyboard (80 backlit keys) in the terminal in
   the theme colors — no keyboard connection and no write.
 - Lighting changes do not create `~/aula-backup/` copies; on read-back mismatch

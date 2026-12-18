@@ -107,20 +107,46 @@ aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme c
   each. A changed color is shown as `name=#rrggbb`. Write: `0x0A` (only the 490
   palette bytes; the page tail is kept) and a re-send of the unchanged LED block
   `0x04`, both verified by read-back.
-- **Per-key themes**: 23 gradient themes (e.g. `synthwave`, `cyberpunk`,
-  `dracula`, `matrix`, `ocean`, `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`)
-  built from the AULA F75 key geometry. Applying one sets the `custom` effect (32)
-  in the LED block (`0x04`) and writes the 378-byte per-key color table (`0x06`),
-  with read-back verification.
+  Named effects and their palette index: `1` `static`, `2` `breathing`,
+  `3` `spectrum`, `4` `ripple-row`, `5` `raindrops`, `6` `wave`, `7` `ripple`,
+  `8` `twinkle`, `10` `snake`, `11` `stream`, `12` `reactive`, `13` `center-wave`,
+  `15` `rainbow-wheel`, `16` `waterfall`, `17` `center-flash`; the other indices
+  `0`, `9`, `14`, `18`–`22` are unnamed firmware effects (`hw0`, `hw9`, `hw14`,
+  `hw18`–`hw22`). Effect `32` (`custom`) has no palette — it uses the per-key
+  table from themes.
+- **Per-key themes**: 23 gradient themes computed from the AULA F75 key geometry:
+  `synthwave`, `cyberpunk`, `dracula`, `matrix`, `sunset`, `volcano`, `aurora`,
+  `miami-vice`, `toxic`, `rainbow`, `ocean`, `fire`, `forest`, `sakura`, `frost`,
+  `vaporwave`, `galaxy`, `supernova`, `nord`, `tokyo-night`, `catppuccin`,
+  `gruvbox`, `royal` (full descriptions in `presets` / `presets -h`). Applying one
+  sets the `custom` effect (32) in the LED block (`0x04`) and writes the 378-byte
+  per-key color table (`0x06`), with read-back verification.
 - **ASCII preview**: `preset --show NAME` draws the 80 backlit keys of the
   keyboard in the theme colors in the terminal (24-bit background and contrasting
   foreground), without connecting to or writing the keyboard.
+
+<details>
+<summary>Sample <code>preset --show royal</code> preview (without colors)</summary>
+
+```text
+Motyw: royal — deep purple with gold WASD, arrows, Esc, Enter and Space
+Esc           F1    F2     F3    F4      F5    F6    F7      F8      F9    F10   F11    F12
+ `      1     2      3     4     5      6     7      8     9     0      -     =     Backspace   Del
+   Tab     Q     W      E     R      T     Y     U     I      O     P      [     ]       \      PgUp
+   Caps      A     S     D      F     G      H     J     K      L     ;     '        Enter      PgDn
+   Shift       Z      X     C      V     B      N     M     ,      .     /       Shift     ^    End
+  Ctrl   Win    Alt                     Space                     Fn     Ctrl       <      v     >
+```
+
+</details>
 - Lighting changes do not create `~/aula-backup/` copies; palettes can always be
   restored to factory colors with `palette --reset`.
 - Palette color names: `red, green, blue, yellow, purple, cyan, white` or `0–6`;
   a color value is `RRGGBB` or `#RRGGBB`.
 - Source of the palette, theme and geometry code: `aula-f75-hub` (MIT) — see
   [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+- Full lists of effects, palettes and themes are printed by `palette -h`,
+  `palette` (read from the keyboard) and `presets` (no keyboard needed).
 
 ## Write safety
 

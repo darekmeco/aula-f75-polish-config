@@ -107,19 +107,46 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
   Zmieniony kolor jest pokazywany jako `nazwa=#rrggbb`. Zapis: `0x0A` (tylko
   490 B palet, ogon strony bez zmian) i ponowny zapis bloku LED `0x04`, oba
   weryfikowane odczytem zwrotnym.
-- **Motywy per-key**: 23 gradientowe motywy (np. `synthwave`, `cyberpunk`,
-  `dracula`, `matrix`, `ocean`, `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`)
-  z geometrii klawiszy AULA F75. Zapis ustawia efekt `custom` (32) w bloku LED
-  (`0x04`) i wysyła tabelę kolorów klawiszy `0x06` (378 B), z odczytem zwrotnym.
+  Efekty z nazwą i ich indeks palety: `1` `static`, `2` `breathing`, `3` `spectrum`,
+  `4` `ripple-row`, `5` `raindrops`, `6` `wave`, `7` `ripple`, `8` `twinkle`,
+  `10` `snake`, `11` `stream`, `12` `reactive`, `13` `center-wave`,
+  `15` `rainbow-wheel`, `16` `waterfall`, `17` `center-flash`; pozostałe indeksy
+  `0`, `9`, `14`, `18`–`22` to efekty firmware bez nazwy (`hw0`, `hw9`, `hw14`,
+  `hw18`–`hw22`). Efekt `32` (`custom`) nie ma palety — używa tabeli per-key
+  z motywów.
+- **Motywy per-key**: 23 gradientowe motywy z geometrii klawiszy AULA F75:
+  `synthwave`, `cyberpunk`, `dracula`, `matrix`, `sunset`, `volcano`, `aurora`,
+  `miami-vice`, `toxic`, `rainbow`, `ocean`, `fire`, `forest`, `sakura`, `frost`,
+  `vaporwave`, `galaxy`, `supernova`, `nord`, `tokyo-night`, `catppuccin`,
+  `gruvbox`, `royal` (pełne opisy w `presets` / `presets -h`). Zapis ustawia
+  efekt `custom` (32) w bloku LED (`0x04`) i wysyła tabelę kolorów klawiszy
+  `0x06` (378 B), z odczytem zwrotnym.
 - **Podgląd ASCII**: `preset --show NAZWA` rysuje w terminalu układ klawiatury
   80 podświetlanych klawiszy w kolorach motywu (24-bitowy kolor tła i
   kontrastowego tekstu), bez łączenia z klawiaturą i bez zapisu.
+
+<details>
+<summary>Przykładowy podgląd <code>preset --show royal</code> (bez kolorów)</summary>
+
+```text
+Motyw: royal — deep purple with gold WASD, arrows, Esc, Enter and Space
+Esc           F1    F2     F3    F4      F5    F6    F7      F8      F9    F10   F11    F12
+ `      1     2      3     4     5      6     7      8     9     0      -     =     Backspace   Del
+   Tab     Q     W      E     R      T     Y     U     I      O     P      [     ]       \      PgUp
+   Caps      A     S     D      F     G      H     J     K      L     ;     '        Enter      PgDn
+   Shift       Z      X     C      V     B      N     M     ,      .     /       Shift     ^    End
+  Ctrl   Win    Alt                     Space                     Fn     Ctrl       <      v     >
+```
+
+</details>
 - Zmiany świateł nie tworzą kopii w `~/aula-backup/`; palety można przywrócić
   do fabrycznych przez `palette --reset`.
 - Kolory palet: `red, green, blue, yellow, purple, cyan, white` lub `0–6`;
   kolor można podać jako `RRGGBB` lub `#RRGGBB`.
 - Źródło kodu palet, motywów i geometrii: `aula-f75-hub` (MIT) — szczegóły w
   [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+- Pełną listę efektów, palet i motywów wypisują `palette -h`, `palette` (odczyt
+  z klawiatury) oraz `presets` (bez klawiatury).
 
 ## Bezpieczeństwo zapisu
 
