@@ -18,6 +18,9 @@ wysyłasz kombinacją **F2+2** (nowy Fn + 2).
 Slot to indeks liczony od zera; każdy slot ma 4 bajty. Skrypt zmienia wyłącznie
 te trzy wpisy — reszta keymapy zostaje nietknięta.
 
+Skrypt obsługuje też oświetlenie klawiatury: **palety efektów** (23 × 7 kolorów
+RGB) i **23 motywy per-key** — patrz [Palety i motywy](#palety-i-motywy).
+
 **Zero zależności runtime.** Używa tylko biblioteki standardowej Pythona i `ioctl`
 `HIDIOCSFEATURE`/`HIDIOCGFEATURE` na `/dev/hidrawN`. Nie potrzebuje
 `aula-f75-hub` ani żadnej innej biblioteki.
@@ -47,6 +50,12 @@ poetry run aula-f75-polish-config --verify
 `pyproject.toml` nie deklaruje żadnych zależności (`dependencies = []`), więc
 `poetry install` tworzy tylko środowisko i entry point.
 
+Instalacja globalna dla użytkownika (polecenie dostępne z każdego katalogu):
+
+```bash
+uv tool install .          # aktualizacja: uv tool install . --force
+```
+
 Bez instalacji i bez Poetry — bezpośrednio z drzewa projektu:
 
 ```bash
@@ -74,6 +83,10 @@ Flagi `--dry-run`, `--verify` i `--restore` wykluczają się wzajemnie.
 Skrypt jest idempotentny: gdy wszystko się zgadza, nic nie zapisuje. Przed
 każdą operacją czeka, aż wszystkie klawisze będą puszczone (maks. 5 s), żeby
 firmware nie zgubił zdarzenia key-release.
+
+Pełna pomoc (wszystkie tryby, podkomendy, przykłady): `aula-f75-polish-config -h`,
+a osobno dla podkomend: `aula-f75-polish-config palette -h` oraz
+`aula-f75-polish-config preset -h`.
 
 ## Palety i motywy
 
@@ -237,6 +250,9 @@ python3 -m unittest discover -s tests
 | `nieprawidłowy plik przywracania` | plik nie ma 512 B lub złej stopki `00 00 5a a5` | odtwórz plik z poprawnej kopii |
 | `BŁĄD: nie można utworzyć katalogu kopii` / `nie można zapisać kopii` | brak miejsca lub praw do `~/aula-backup` | napraw uprawnienia/miejsce i ponów; nic nie zostało zapisane |
 | `DRYF: konfiguracja nie zgadza się z docelową` | ktoś zmienił klawisze lub zrobił reset | uruchom skrypt bez flag |
+| `odczyt 0x8a po kablu nie powiódł się` / `odczyt 0x84 …` | firmware zajęty, brak stopki `5a a5` w odpowiedzi | odczekaj chwilę i ponów; upewnij się, że kabel jest podłączony w trybie wired |
+| `klawiatura nie zapisała 0x0a` / `0x06` / `0x04` | odczyt zwrotny różni się od wysłanego | spróbuj ponownie; oświetlenie nie zostało zmienione |
+| `błąd: nieznany efekt` / `kolor` / `motyw` | literówka w nazwie lub numerze | sprawdź listę: `palette -h`, `preset -h`, `presets` |
 
 ## Uwagi
 

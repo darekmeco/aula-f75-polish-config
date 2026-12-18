@@ -18,6 +18,9 @@ is sent with **F2+2** (new Fn + 2).
 Slots are zero-based and each slot is 4 bytes. The script changes only these
 three entries; the rest of the keymap is left untouched.
 
+The script also handles lighting: **effect palettes** (23 × 7 RGB colors) and
+**23 per-key themes** — see [Palettes and themes](#palettes-and-themes).
+
 **Zero runtime dependencies.** It uses only the Python standard library and
 `ioctl` `HIDIOCSFEATURE`/`HIDIOCGFEATURE` on `/dev/hidrawN`. No `aula-f75-hub`
 or any other library is required.
@@ -47,6 +50,12 @@ poetry run aula-f75-polish-config --verify
 `pyproject.toml` declares no dependencies (`dependencies = []`), so
 `poetry install` only creates the environment and the entry point.
 
+User-wide installation (command available from any directory):
+
+```bash
+uv tool install .          # update: uv tool install . --force
+```
+
 Without installing and without Poetry — run straight from the project tree:
 
 ```bash
@@ -74,6 +83,10 @@ aula-f75-polish-config --restore  # restore the state from before the Fn/RAlt sw
 The script is idempotent: when everything matches, it writes nothing. Before
 each operation it waits until all keys are released (up to 5 s) so the firmware
 does not lose a key-release event.
+
+Full help (all modes, subcommands, examples): `aula-f75-polish-config -h`, and per
+subcommand: `aula-f75-polish-config palette -h` and
+`aula-f75-polish-config preset -h`.
 
 ## Palettes and themes
 
@@ -239,6 +252,9 @@ python3 -m unittest discover -s tests
 | `nieprawidłowy plik przywracania` | file is not 512 bytes or has a bad `00 00 5a a5` trailer | recreate it from a valid backup |
 | `BŁĄD: nie można utworzyć katalogu kopii` / `nie można zapisać kopii` | no space or permissions for `~/aula-backup` | fix permissions/space and retry; nothing was written |
 | `DRYF: konfiguracja nie zgadza się z docelową` | keys were changed or the keyboard was reset | run the script with no flags |
+| `odczyt 0x8a po kablu nie powiódł się` / `odczyt 0x84 …` | firmware busy, or `5a a5` magic missing in reply | wait a moment and retry; make sure the cable is connected in wired mode |
+| `klawiatura nie zapisała 0x0a` / `0x06` / `0x04` | read-back differs from what was sent | retry; the lighting was not changed |
+| `błąd: nieznany efekt` / `kolor` / `motyw` | typo in a name or number | check the list: `palette -h`, `preset -h`, `presets` |
 
 The CLI prints its messages in Polish in both README versions.
 

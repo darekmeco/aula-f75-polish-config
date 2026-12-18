@@ -8,7 +8,8 @@ Ten dokument opisuje mały, samodzielny zestaw **aula-f75-polish-config**, któr
 na klawiaturze AULA F75 moją konfigurację klawiszy: fabryczny **Fn** (po prawej
 stronie spacji) działa jako **Right Alt (AltGr)**, klawisz **F2** działa jako
 **Fn**, a **Fn+2** (po zmianie **F2+2**) wysyła **F2**.
-Skrypt działa po kablu (tryb wired) i nie wymaga żadnych zewnętrznych bibliotek
+Skrypt obsługuje też oświetlenie (palety efektów i motywy per-key, sekcja 11).
+Działa po kablu (tryb wired) i nie wymaga żadnych zewnętrznych bibliotek
 Pythona ani projektu `aula-f75-hub`.
 
 ## Konfiguracja w skrócie
@@ -44,6 +45,26 @@ warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
 
+Paleta efektu `static` po zmianie koloru `red` na `#ff6000`:
+
+```text
+$ aula-f75-polish-config palette static
+static         red=#ff6000  green  blue  yellow  purple  cyan  white
+```
+
+Podgląd motywu `royal` w ASCII (`preset --show royal`; w terminalu klawisze są
+pokolorowane 24-bitowym tłem, tutaj bez kolorów):
+
+```text
+Motyw: royal — deep purple with gold WASD, arrows, Esc, Enter and Space
+Esc           F1    F2     F3    F4      F5    F6    F7      F8      F9    F10   F11    F12
+ `      1     2      3     4     5      6     7      8     9     0      -     =     Backspace   Del
+   Tab     Q     W      E     R      T     Y     U     I      O     P      [     ]       \      PgUp
+   Caps      A     S     D      F     G      H     J     K      L     ;     '        Enter      PgDn
+   Shift       Z      X     C      V     B      N     M     ,      .     /       Shift     ^    End
+  Ctrl   Win    Alt                     Space                     Fn     Ctrl       <      v     >
+```
+
 Kod wyjścia to 0. Gdy jest dryf, uruchom `poetry run aula-f75-polish-config` bez flag.
 
 ## 1. Wymagania
@@ -71,6 +92,13 @@ poetry install                            # tworzy venv i entry point
 poetry run aula-f75-polish-config --verify # sprawdzenie bez zapisu
 ```
 
+Instalacja globalna dla użytkownika (polecenie z każdego katalogu):
+
+```bash
+uv tool install .                      # aktualizacja: uv tool install . --force
+aula-f75-polish-config --verify
+```
+
 Alternatywa bez instalacji i bez Poetry — uruchomienie bezpośrednio z drzewa
 projektu:
 
@@ -86,8 +114,13 @@ projektu:
 | `aula-f75-polish-config --dry-run` | wypisuje różnice, ale niczego nie zapisuje | 0 = OK, 1 = błąd |
 | `aula-f75-polish-config --verify` | nic nie zapisuje; sprawdza, czy jest dryf względem konfiguracji | 0 = zgodne, 1 = dryf lub błąd |
 | `aula-f75-polish-config --restore` | wgrywa strony z plików `page-original.bin` (patrz sekcja 5) | 0 = OK, 1 = błąd |
+| `aula-f75-polish-config -h` / `--help` | pełna pomoc: tryby, podkomendy, przykłady | 0 |
+| `aula-f75-polish-config palette …` | podgląd, ustawianie, `--reset` palet efektów (sekcja 11) | 0 = OK, 1 = błąd |
+| `aula-f75-polish-config preset …` | lista lub zastosowanie motywu per-key; `--show` = podgląd ASCII bez zapisu (sekcja 11) | 0 = OK, 1 = błąd |
+| `aula-f75-polish-config presets` | lista 23 motywów per-key (bez klawiatury) | 0 |
 
-Flagi `--dry-run`, `--verify` i `--restore` wykluczają się wzajemnie. Przed każdą
+Flagi `--dry-run`, `--verify` i `--restore` wykluczają się wzajemnie. Podkomendy
+mają własną pomoc: `palette -h`, `preset -h`, `presets -h`. Przed każdą
 komendą można też podać `poetry run`. Skrypt jest idempotentny: gdy wszystko się
 zgadza, nic nie zapisuje. Przed operacją czeka, aż wszystkie klawisze będą
 puszczone (maks. 5 s), żeby firmware nie zgubił zdarzenia key-release.
@@ -236,6 +269,9 @@ a F2 to usage `0x3b`.
 | `brak pliku przywracania` | brak `~/aula-backup/keymap-layer*-page-original.bin` | utwórz pliki według sekcji 5 |
 | `nieprawidłowy plik przywracania` | plik nie ma 512 B lub złej stopki `00 00 5a a5` | odtwórz plik z poprawnej kopii (sekcja 5) |
 | `BŁĄD: nie można utworzyć katalogu kopii …` / `nie można zapisać kopii …` | brak miejsca lub praw do `~/aula-backup` | napraw uprawnienia/miejsce i ponów; nic nie zostało zapisane |
+| `odczyt 0x8a po kablu nie powiódł się` / `odczyt 0x84 …` | firmware zajęty lub brak stopki `5a a5` w odpowiedzi | odczekaj chwilę i ponów; sprawdź kabel i tryb wired |
+| `klawiatura nie zapisała 0x0a` / `0x06` / `0x04` | odczyt zwrotny różni się od wysłanego | ponów; oświetlenie nie zostało zmienione |
+| `błąd: nieznany efekt` / `kolor` / `motyw` | literówka w nazwie lub numerze | sprawdź `palette -h`, `preset -h`, `presets` |
 | klawisz Fn po prawej spacji nie działa jako Right Alt (AltGr) | inny stan po resecie lub ręcznej zmianie | uruchom `aula-f75-polish-config`, potem `--verify` |
 
 ## 10. Pliki i struktura projektu

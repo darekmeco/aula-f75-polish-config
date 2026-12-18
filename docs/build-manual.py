@@ -68,7 +68,8 @@ def P(text, style=body):
 
 
 def code(text: str):
-    pre = Preformatted(text.strip("\n"), code_style)
+    # NBSP keeps runs of spaces aligned in ReportLab's Preformatted
+    pre = Preformatted(text.strip("\n").replace(" ", "\u00a0"), code_style)
     t = Table([[pre]], colWidths=[CONTENT_W])
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), CODE_BG),
@@ -220,6 +221,12 @@ poetry install                             # tworzy venv i entry point
 poetry run aula-f75-polish-config --verify # sprawdzenie bez zapisu
 """))
     story.append(Spacer(1, 3))
+    story.append(P("Instalacja globalna dla użytkownika (polecenie z każdego katalogu):", small))
+    story.append(code("""
+uv tool install .                      # aktualizacja: uv tool install . --force
+aula-f75-polish-config --verify
+"""))
+    story.append(Spacer(1, 2))
     story.append(P("Alternatywa bez instalacji i bez Poetry — uruchomienie bezpośrednio z drzewa projektu:", small))
     story.append(code("""
 ./apply-config.py --verify
@@ -233,13 +240,19 @@ poetry run aula-f75-polish-config --verify # sprawdzenie bez zapisu
             ["aula-f75-polish-config --dry-run", "wypisuje różnice, ale niczego nie zapisuje", "0 = OK, 1 = błąd"],
             ["aula-f75-polish-config --verify", "nic nie zapisuje; sprawdza dryf względem konfiguracji", "0 = zgodne, 1 = dryf lub błąd"],
             ["aula-f75-polish-config --restore", "wgrywa strony z plików page-original.bin (sekcja 5)", "0 = OK, 1 = błąd"],
+            ["aula-f75-polish-config -h / --help", "pełna pomoc: tryby, podkomendy, przykłady", "0"],
+            ["aula-f75-polish-config palette …", "podgląd, ustawianie, --reset palet efektów (sekcja 11)", "0 = OK, 1 = błąd"],
+            ["aula-f75-polish-config preset …", "lista lub motyw per-key; --show = podgląd ASCII bez zapisu (sekcja 11)", "0 = OK, 1 = błąd"],
+            ["aula-f75-polish-config presets", "lista 23 motywów per-key (bez klawiatury)", "0"],
         ],
         [46 * mm, 92 * mm, 32 * mm], mono_cols=(0,),
     ))
     story.append(Spacer(1, 3))
     story.append(P(
         "Flagi <font face='DejaVuMono'>--dry-run</font>, <font face='DejaVuMono'>--verify</font> i "
-        "<font face='DejaVuMono'>--restore</font> wykluczają się wzajemnie. Przed każdą komendą można "
+        "<font face='DejaVuMono'>--restore</font> wykluczają się wzajemnie. Podkomendy mają własną "
+        "pomoc: <font face='DejaVuMono'>palette -h</font>, <font face='DejaVuMono'>preset -h</font>, "
+        "<font face='DejaVuMono'>presets -h</font>. Przed każdą komendą można "
         "podać <font face='DejaVuMono'>poetry run</font>. Skrypt jest idempotentny: gdy wszystko się "
         "zgadza, nic nie zapisuje. Przed operacją czeka, aż klawisze będą puszczone (maks. 5 s).", small))
 
@@ -387,6 +400,12 @@ zapis  keymapy:  command 0x03, sub = 0|1, payload = 512 B
             ["BŁĄD: nie można utworzyć katalogu kopii … / nie można zapisać kopii …",
              "brak miejsca lub praw do ~/aula-backup",
              "napraw uprawnienia/miejsce i ponów; nic nie zostało zapisane"],
+            ["odczyt 0x8a po kablu nie powiódł się / odczyt 0x84 …", "firmware zajęty lub brak stopki 5a a5 w odpowiedzi",
+             "odczekaj chwilę i ponów; sprawdź kabel i tryb wired"],
+            ["klawiatura nie zapisała 0x0a / 0x06 / 0x04", "odczyt zwrotny różni się od wysłanego",
+             "ponów; oświetlenie nie zostało zmienione"],
+            ["błąd: nieznany efekt / kolor / motyw", "literówka w nazwie lub numerze",
+             "sprawdź palette -h, preset -h, presets"],
             ["klawisz Fn po prawej spacji nie działa jako Right Alt (AltGr)", "inny stan po resecie lub ręcznej zmianie",
              "uruchom aula-f75-polish-config, potem --verify"],
         ],
@@ -475,6 +494,12 @@ warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 """))
     story.append(Spacer(1, 3))
+    story.append(P("Paleta efektu <font face='DejaVuMono'>static</font> po zmianie koloru <font face='DejaVuMono'>red</font> na <font face='DejaVuMono'>#ff6000</font>:", small))
+    story.append(code("""
+$ aula-f75-polish-config palette static
+static         red=#ff6000  green  blue  yellow  purple  cyan  white
+"""))
+    story.append(Spacer(1, 3))
     story.append(P("Przykład zapisu przy dryfie:", small))
     story.append(code("""
 $ poetry run aula-f75-polish-config
@@ -488,6 +513,17 @@ warstwa 1: zapisana i potwierdzona odczytem
 końcowy stan: OK
 warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
+"""))
+    story.append(Spacer(1, 3))
+    story.append(P("Podgląd motywu <font face='DejaVuMono'>royal</font> (<font face='DejaVuMono'>preset --show royal</font>; w terminalu klawisze są pokolorowane 24-bitowym tłem, tutaj bez kolorów):", small))
+    story.append(code("""
+Motyw: royal — deep purple with gold WASD, arrows, Esc, Enter and Space
+Esc           F1    F2     F3    F4      F5    F6    F7      F8      F9    F10   F11    F12
+ `      1     2      3     4     5      6     7      8     9     0      -     =     Backspace   Del
+   Tab     Q     W      E     R      T     Y     U     I      O     P      [     ]       \\      PgUp
+   Caps      A     S     D      F     G      H     J     K      L     ;     '        Enter      PgDn
+   Shift       Z      X     C      V     B      N     M     ,      .     /       Shift     ^    End
+  Ctrl   Win    Alt                     Space                     Fn     Ctrl       <      v     >
 """))
 
     doc = BaseDocTemplate(str(OUT), pagesize=A4,

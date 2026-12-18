@@ -8,7 +8,8 @@ This document describes a small, self-contained tool — **aula-f75-polish-confi
 sets my key layout on the AULA F75 keyboard: the factory **Fn** key (right of the
 space bar) acts as **Right Alt (AltGr)**, the **F2** key acts as **Fn**, and
 **Fn+2** (after the change: **F2+2**) sends **F2**. The
-script works over the USB cable (wired mode) and needs no third-party Python
+script also handles lighting (effect palettes and per-key themes, section 11).
+It works over the USB cable (wired mode) and needs no third-party Python
 libraries and no `aula-f75-hub` project.
 
 ## Configuration at a glance
@@ -44,6 +45,26 @@ warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
 
+Effect palette `static` after changing `red` to `#ff6000`:
+
+```text
+$ aula-f75-polish-config palette static
+static         red=#ff6000  green  blue  yellow  purple  cyan  white
+```
+
+Themes preview in ASCII (`preset --show royal`; the terminal shows the keys on
+24-bit colored backgrounds, plain text here):
+
+```text
+Motyw: royal — deep purple with gold WASD, arrows, Esc, Enter and Space
+Esc           F1    F2     F3    F4      F5    F6    F7      F8      F9    F10   F11    F12
+ `      1     2      3     4     5      6     7      8     9     0      -     =     Backspace   Del
+   Tab     Q     W      E     R      T     Y     U     I      O     P      [     ]       \      PgUp
+   Caps      A     S     D      F     G      H     J     K      L     ;     '        Enter      PgDn
+   Shift       Z      X     C      V     B      N     M     ,      .     /       Shift     ^    End
+  Ctrl   Win    Alt                     Space                     Fn     Ctrl       <      v     >
+```
+
 The exit code is 0. If there is drift, run `poetry run aula-f75-polish-config`
 with no flags.
 
@@ -73,6 +94,13 @@ poetry install                            # creates the venv and entry point
 poetry run aula-f75-polish-config --verify # check without writing
 ```
 
+User-wide installation (command available from any directory):
+
+```bash
+uv tool install .                      # update: uv tool install . --force
+aula-f75-polish-config --verify
+```
+
 Alternative without installation and without Poetry — run directly from the
 project tree:
 
@@ -88,8 +116,13 @@ project tree:
 | `aula-f75-polish-config --dry-run` | prints differences but writes nothing | 0 = OK, 1 = error |
 | `aula-f75-polish-config --verify` | writes nothing; checks whether there is drift from the configuration | 0 = match, 1 = drift or error |
 | `aula-f75-polish-config --restore` | writes the pages from `page-original.bin` files (see section 5) | 0 = OK, 1 = error |
+| `aula-f75-polish-config -h` / `--help` | full help: modes, subcommands, examples | 0 |
+| `aula-f75-polish-config palette …` | view, set, `--reset` effect palettes (section 11) | 0 = OK, 1 = error |
+| `aula-f75-polish-config preset …` | list or apply a per-key theme; `--show` = ASCII preview, no write (section 11) | 0 = OK, 1 = error |
+| `aula-f75-polish-config presets` | list the 23 per-key themes (no keyboard needed) | 0 |
 
-`--dry-run`, `--verify` and `--restore` are mutually exclusive. Every command
+`--dry-run`, `--verify` and `--restore` are mutually exclusive. Subcommands have
+their own help: `palette -h`, `preset -h`, `presets -h`. Every command
 may also be prefixed with `poetry run`. The script is idempotent: when
 everything matches it writes nothing. Before an operation it waits until all
 keys are released (up to 5 s) so the firmware does not lose a key-release
@@ -239,6 +272,9 @@ and F2 is usage `0x3b`.
 | `brak pliku przywracania` (missing restore file) | `~/aula-backup/keymap-layer*-page-original.bin` is missing | create the files as described in section 5 |
 | `nieprawidłowy plik przywracania` (invalid restore file) | file is not 512 bytes or has a bad `00 00 5a a5` trailer | recreate it from a valid backup (section 5) |
 | `BŁĄD: nie można utworzyć katalogu kopii …` / `nie można zapisać kopii …` (cannot create backup directory / write backup) | no space or permissions for `~/aula-backup` | fix permissions/space and retry; nothing was written |
+| `odczyt 0x8a po kablu nie powiódł się` / `odczyt 0x84 …` | firmware busy or `5a a5` magic missing in reply | wait a moment and retry; check the cable and wired mode |
+| `klawiatura nie zapisała 0x0a` / `0x06` / `0x04` | read-back differs from what was sent | retry; the lighting was not changed |
+| `błąd: nieznany efekt` / `kolor` / `motyw` | typo in a name or number | check `palette -h`, `preset -h`, `presets` |
 | the Fn key right of the space bar does not act as Right Alt (AltGr) | different state after a reset or manual change | run `aula-f75-polish-config`, then `--verify` |
 
 ## 10. Project files and structure

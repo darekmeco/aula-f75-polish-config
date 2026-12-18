@@ -1,7 +1,7 @@
 [project]
 name = "aula-f75-polish-config"
 version = "0.1.0"
-description = "Moja konfiguracja keymapy AULA F75 po kablu USB (RAlt, F2=Fn, Fn+2=F2) — bez zależności"
+description = "Moja konfiguracja keymapy i oświetlenia AULA F75 po kablu USB (RAlt, F2=Fn, Fn+2=F2; palety, motywy) — bez zależności"
 readme = "README.md"
 license = "BSD-3-Clause"
 authors = [{ name = "Dariusz Męciński" }]
