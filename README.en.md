@@ -7,7 +7,7 @@ over USB (wired mode, `258a:010c`):
 
 | Layer | Slot | Key | Bytes | Function |
 |---|---|---|---|---|
-| 0 (base) | 53 | key right of the space bar | `00 40 00 00` | Right Alt (AltGr) |
+| 0 (base) | 53 | right Alt | `00 40 00 00` | Right Alt (AltGr) |
 | 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
 | 1 (Fn) | 13 | 2 | `00 00 00 3b` | F2 |
 

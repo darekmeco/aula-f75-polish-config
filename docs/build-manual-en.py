@@ -158,8 +158,8 @@ def build():
 
     story.append(P(
         "This document describes a small, self-contained tool — <b>aula-f75-polish-config</b> — "
-        "that sets my key layout on the AULA F75 keyboard: <b>Right Alt</b> on the key to the right "
-        "of the space bar, <b>Fn</b> on the <b>F2</b> key, and <b>F2</b> on <b>Fn+2</b>. The script "
+        "that sets my key layout on the AULA F75 keyboard: <b>Right Alt (AltGr)</b> on the right "
+        "Alt key, <b>Fn</b> on the <b>F2</b> key, and <b>F2</b> on <b>Fn+2</b>. The script "
         "works over the USB cable (wired mode) and needs no third-party Python libraries and no "
         f"{M('aula-f75-hub')} project."))
 
@@ -167,7 +167,7 @@ def build():
     story.append(table(
         ["Layer", "Slot", "Key", "Bytes written", "Function"],
         [
-            ["0 (base)", "53", "key right of space bar", "00 40 00 00", "Right Alt (AltGr)"],
+            ["0 (base)", "53", "right Alt", "00 40 00 00", "Right Alt (AltGr)"],
             ["0 (base)", "18", "F2", "0d 00 00 00", "Fn"],
             ["1 (Fn)", "13", "2 (on the Fn layer)", "00 00 00 3b", "F2"],
         ],
@@ -390,7 +390,7 @@ write keymap: command 0x03, sub = 0|1, payload = 512 B
             ["BŁĄD: nie można utworzyć katalogu kopii … / nie można zapisać kopii …",
              "no space or permissions for ~/aula-backup",
              "fix permissions/space and retry; nothing was written"],
-            ["the key right of the space bar does not act as Right Alt",
+            ["the right Alt key does not act as Right Alt (AltGr)",
              "different state after a reset or manual change",
              "run aula-f75-polish-config, then --verify"],
         ],
@@ -437,7 +437,7 @@ aula-f75-polish-config/
 $ poetry run aula-f75-polish-config --verify
 klawiatura: /dev/hidraw4 (wired)
 OK — konfiguracja już jest na klawiaturze:
-warstwa 0: klawisz po prawej spacji [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 """))
     story.append(Spacer(1, 3))
@@ -445,14 +445,14 @@ warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
     story.append(code("""
 $ poetry run aula-f75-polish-config
 klawiatura: /dev/hidraw4 (wired)
-warstwa 0: klawisz po prawej spacji [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
+warstwa 0: prawy Alt [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
 warstwa 1: 2 (na warstwie Fn) [13] = 07 00 00 06
-  -> do zmiany (warstwa 0): klawisz po prawej spacji [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
+  -> do zmiany (warstwa 0): prawy Alt [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
   -> do zmiany (warstwa 1): 2 (na warstwie Fn) [13] -> 00 00 00 3b (F2)
 warstwa 0: zapisana i potwierdzona odczytem
 warstwa 1: zapisana i potwierdzona odczytem
 końcowy stan: OK
-warstwa 0: klawisz po prawej spacji [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 """))
 

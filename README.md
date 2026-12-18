@@ -7,7 +7,7 @@ Samodzielny skrypt, który ustawia na klawiaturze **AULA F75** (tryb przewodowy,
 
 | Warstwa | Slot | Klawisz | Bajty | Funkcja |
 |---|---|---|---|---|
-| 0 (base) | 53 | klawisz po prawej spacji | `00 40 00 00` | Right Alt (AltGr) |
+| 0 (base) | 53 | prawy Alt | `00 40 00 00` | Right Alt (AltGr) |
 | 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
 | 1 (Fn) | 13 | 2 | `00 00 00 3b` | F2 |
 
