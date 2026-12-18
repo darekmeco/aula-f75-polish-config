@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import lighting, presets
 from .hid import HidError, HidTransport
 from .keymap import TRAILER, TRAILER_OFFSET, describe, describe_target, desired_page, drifted_layers, read_page, write_page
 
@@ -62,7 +63,156 @@ def _restore(t: HidTransport, pages: dict[int, bytes]) -> int:
     return 0
 
 
+LIGHTING_COMMANDS = ("palette", "preset", "presets")
+
+
+def _effect_name(hw: int) -> str:
+    effect = lighting.EFFECT_BY_HW.get(hw)
+    return effect.name if effect else f"hw{hw}"
+
+
+def _resolve_palette_effect(spec: str) -> int:
+    if spec.isdigit():
+        hw = int(spec)
+        if 0 <= hw < lighting.PALETTE_COUNT:
+            return hw
+        raise ValueError(f"efekt {hw} nie ma palety (0-{lighting.PALETTE_COUNT - 1})")
+    effect = lighting.EFFECT_BY_NAME.get(spec.lower())
+    if effect is None:
+        raise ValueError(f"nieznany efekt: {spec!r} (nazwa lub numer 0-{lighting.PALETTE_COUNT - 1})")
+    if effect.hw >= lighting.PALETTE_COUNT:
+        raise ValueError(f"efekt {effect.name} nie ma palety")
+    return effect.hw
+
+
+def _resolve_palette_color(spec: str) -> int:
+    names = lighting.COLORS[:lighting.PALETTE_COLORS]
+    if spec.isdigit() and 0 <= int(spec) < lighting.PALETTE_COLORS:
+        return int(spec)
+    if spec.lower() in names:
+        return names.index(spec.lower())
+    raise ValueError(
+        f"nieznany kolor: {spec!r} ({', '.join(names)} lub 0-{lighting.PALETTE_COLORS - 1})")
+
+
+def _format_palette(raw: bytes, hw: int) -> str:
+    cols = []
+    for i in range(lighting.PALETTE_COLORS):
+        rgb = lighting.palette_color(raw, hw, i)
+        name = lighting.COLORS[i]
+        cols.append(name if rgb == lighting.DEFAULT_PALETTE[i]
+                    else f"{name}={lighting.rgb_hex(rgb)}")
+    return f"{_effect_name(hw):14} {'  '.join(cols)}"
+
+
+def _cmd_palette(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(
+        prog="aula-f75-polish-config palette",
+        description="Kolory efektów (palety 0-22): podgląd, ustawianie, reset.",
+    )
+    ap.add_argument("effect", nargs="?", help=f"efekt: nazwa lub numer 0-{lighting.PALETTE_COUNT - 1}")
+    ap.add_argument("color", nargs="?", help="kolor: red..white lub 0-6")
+    ap.add_argument("value", nargs="?", metavar="RRGGBB", help="nowy kolor, np. ff6000")
+    ap.add_argument("--reset", action="store_true", help="przywróć fabryczne kolory")
+    a = ap.parse_args(argv)
+
+    if a.reset and (a.color is not None or a.value is not None):
+        print("błąd: --reset nie łączy się z ustawianiem koloru")
+        return 1
+    if (a.color is None) != (a.value is None):
+        print("błąd: podaj kolor i wartość RRGGBB (np. palette static red ff6000)")
+        return 1
+    setting = a.color is not None
+    if setting and a.effect is None:
+        print("błąd: podaj efekt, kolor i wartość RRGGBB (np. palette static red ff6000)")
+        return 1
+    try:
+        hw = _resolve_palette_effect(a.effect) if a.effect is not None else None
+        color = _resolve_palette_color(a.color) if setting else None
+        rgb = lighting.parse_rgb(a.value) if setting else None
+    except ValueError as e:
+        print(f"błąd: {e}")
+        return 1
+
+    t = None
+    try:
+        t = HidTransport()
+        if a.reset:
+            raw = lighting.read_palette(t)
+            targets = [hw] if hw is not None else list(range(lighting.PALETTE_COUNT))
+            for target in targets:
+                raw = lighting.reset_palette(raw, target)
+            changed = lighting.write_palette(t, raw)
+            names = ", ".join(_effect_name(x) for x in targets)
+            print(f"Przywrócono fabryczne kolory: {names}" if changed
+                  else f"Kolory już są fabryczne: {names}")
+            return 0
+        if setting:
+            assert hw is not None and color is not None and rgb is not None
+            raw = lighting.read_palette(t)
+            new = lighting.set_palette_color(raw, hw, color, rgb)
+            changed = lighting.write_palette(t, new)
+            suffix = "" if changed else " (bez zmian)"
+            print(f"{_effect_name(hw)}: {lighting.COLORS[color]} -> {lighting.rgb_hex(rgb)}{suffix}")
+            return 0
+        raw = lighting.read_palette(t)
+        targets = [hw] if hw is not None else list(range(lighting.PALETTE_COUNT))
+        for target in targets:
+            print(_format_palette(raw, target))
+        return 0
+    except (HidError, ValueError) as e:
+        print(f"błąd: {e}")
+        return 1
+    finally:
+        if t is not None:
+            t.close()
+
+
+def _cmd_presets(argv: list[str]) -> int:
+    if argv[0] == "presets":
+        if len(argv) > 1:
+            print("błąd: presets nie przyjmuje argumentów (motyw: preset NAZWA)")
+            return 1
+        name = None
+    else:
+        ap = argparse.ArgumentParser(
+            prog="aula-f75-polish-config preset",
+            description="Motyw per-key (efekt custom 32): lista lub zastosowanie.",
+        )
+        ap.add_argument("name", nargs="?", help="nazwa motywu (bez nazwy: lista)")
+        name = ap.parse_args(argv[1:]).name
+
+    if name is None:
+        for p in presets.PRESETS:
+            print(f"{p.name:12} {p.description}")
+        return 0
+    preset = presets.PRESET_BY_NAME.get(name)
+    if preset is None:
+        print(f"błąd: nieznany motyw: {name!r} (lista: aula-f75-polish-config presets)")
+        return 1
+
+    t = None
+    try:
+        t = HidTransport()
+        lighting.set_effect(t, lighting.CUSTOM_EFFECT)
+        lighting.write_custom(t, lighting.custom_from_colors(presets.render(preset)))
+        print(f"Motyw: {name}")
+        return 0
+    except (HidError, ValueError) as e:
+        print(f"błąd: {e}")
+        return 1
+    finally:
+        if t is not None:
+            t.close()
+
+
 def run(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] in LIGHTING_COMMANDS:
+        if args[0] == "palette":
+            return _cmd_palette(args[1:])
+        return _cmd_presets(args)
+
     ap = argparse.ArgumentParser(
         prog="aula-f75-polish-config",
         description="Ustawia moją konfigurację keymapy AULA F75 po kablu (RAlt, F2=Fn, Fn+2=F2).",
@@ -71,7 +221,7 @@ def run(argv: list[str] | None = None) -> int:
     g.add_argument("--dry-run", action="store_true", help="tylko pokaż różnice, nic nie pisz")
     g.add_argument("--verify", action="store_true", help="nic nie pisz; exit 1 = jest dryf")
     g.add_argument("--restore", action="store_true", help="przywróć stan sprzed zamiany Fn/RAlt")
-    a = ap.parse_args(argv)
+    a = ap.parse_args(args)
 
     try:
         t = HidTransport()

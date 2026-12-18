@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import io
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from aula_f75_polish_config import layout, lighting, presets  # noqa: E402
+from aula_f75_polish_config import cli, layout, lighting, presets  # noqa: E402
 from aula_f75_polish_config.hid import HidError  # noqa: E402
 
 
@@ -203,6 +206,115 @@ class LightingTransportTest(unittest.TestCase):
         new = lighting.custom_from_colors({0: (255, 0, 0)})
         with self.assertRaises(HidError):
             lighting.write_custom(self.fake, new)
+
+
+class CliLightingTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = palette_page()
+        self.led = led_block()
+        self.custom = bytes(lighting.CUSTOM_LEN)
+        self.fake = FakeLightTransport({
+            (lighting.PALETTE_READ_CMD, 0): self.page,
+            (lighting.LED_READ_CMD, 0): self.led,
+            (lighting.CUSTOM_READ_CMD, 0): self.custom,
+        })
+        patches = [
+            mock.patch.object(cli, "HidTransport", lambda: self.fake),
+            mock.patch.object(lighting, "LIGHT_SETTLE", 0),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_cli(self, argv: list[str]) -> tuple[int, str]:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = cli.run(argv)
+        return rc, out.getvalue()
+
+    def test_palette_lists_all_23(self) -> None:
+        rc, out = self.run_cli(["palette"])
+        self.assertEqual(rc, 0)
+        lines = out.strip().splitlines()
+        self.assertEqual(len(lines), lighting.PALETTE_COUNT)
+        self.assertIn("static", out)
+        self.assertIn("hw0", out)
+        self.assertIn("red", lines[0])
+
+    def test_palette_single_effect(self) -> None:
+        rc, out = self.run_cli(["palette", "static"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(out.strip().splitlines()), 1)
+        self.assertIn("static", out)
+
+    def test_palette_set_color(self) -> None:
+        rc, out = self.run_cli(["palette", "static", "red", "ff6000"])
+        self.assertEqual(rc, 0)
+        self.assertEqual([r[1] for r in self.fake.writes],
+                         [lighting.PALETTE_WRITE_CMD, lighting.LED_WRITE_CMD])
+        self.assertEqual(lighting.palette_color(lighting.read_palette(self.fake), 1, 0),
+                         (255, 96, 0))
+        self.assertIn("#ff6000", out)
+
+    def test_palette_reset_all(self) -> None:
+        changed = bytearray(lighting.read_palette(self.fake))
+        changed[21:24] = bytes((1, 2, 3))
+        changed[42:45] = bytes((4, 5, 6))
+        self.fake.tables[(lighting.PALETTE_READ_CMD, 0)] = bytes(changed) + self.page[490:]
+        rc, out = self.run_cli(["palette", "--reset"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(lighting.read_palette(self.fake), palette_raw())
+        self.assertEqual([r[1] for r in self.fake.writes],
+                         [lighting.PALETTE_WRITE_CMD, lighting.LED_WRITE_CMD])
+        self.assertIn("static", out)
+
+    def test_palette_reset_one(self) -> None:
+        changed = bytearray(lighting.read_palette(self.fake))
+        changed[21:24] = bytes((1, 2, 3))
+        changed[42:45] = bytes((4, 5, 6))
+        self.fake.tables[(lighting.PALETTE_READ_CMD, 0)] = bytes(changed) + self.page[490:]
+        rc, _out = self.run_cli(["palette", "breathing", "--reset"])
+        self.assertEqual(rc, 0)
+        raw = lighting.read_palette(self.fake)
+        self.assertEqual(lighting.palette_color(raw, 1, 0), (1, 2, 3))
+        self.assertEqual(lighting.palette_color(raw, 2, 0), (255, 0, 0))
+
+    def test_palette_invalid_effect_and_color(self) -> None:
+        rc, out = self.run_cli(["palette", "nonsense"])
+        self.assertEqual(rc, 1)
+        self.assertIn("błąd:", out)
+        rc, out = self.run_cli(["palette", "static", "magenta", "ff6000"])
+        self.assertEqual(rc, 1)
+        self.assertIn("błąd:", out)
+        rc, out = self.run_cli(["palette", "static", "red", "xyz"])
+        self.assertEqual(rc, 1)
+        self.assertIn("błąd:", out)
+        self.assertEqual(self.fake.writes, [])
+
+    def test_presets_lists_without_keyboard(self) -> None:
+        with mock.patch.object(cli, "HidTransport", side_effect=AssertionError("no device")):
+            rc, out = self.run_cli(["presets"])
+        self.assertEqual(rc, 0)
+        lines = out.strip().splitlines()
+        self.assertEqual(len(lines), 23)
+        self.assertIn("synthwave", out)
+
+    def test_preset_apply(self) -> None:
+        rc, out = self.run_cli(["preset", "synthwave"])
+        self.assertEqual(rc, 0)
+        self.assertEqual([r[1] for r in self.fake.writes],
+                         [lighting.LED_WRITE_CMD, lighting.CUSTOM_WRITE_CMD])
+        self.assertEqual(lighting.read_led(self.fake)[lighting.LED_EFFECT_OFFSET], 32)
+        expected = lighting.custom_from_colors(presets.render(presets.PRESET_BY_NAME["synthwave"]))
+        self.assertEqual(lighting.read_custom(self.fake), expected)
+        self.assertIn("synthwave", out)
+
+    def test_preset_unknown(self) -> None:
+        rc, out = self.run_cli(["preset", "no-such-theme"])
+        self.assertEqual(rc, 1)
+        self.assertIn("błąd:", out)
+        self.assertEqual(self.fake.writes, [])
+
 
 
 if __name__ == "__main__":
