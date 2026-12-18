@@ -491,7 +491,7 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
         "58 + 2·(hw−1)). Zapis zmienia wyłącznie bajt efektu i slot nowego efektu, z odczytem "
         "zwrotnym. --rgb dodatkowo podmienia wybrany kolor w palecie efektu. <b>Paleta należy do "
         "efektu — zmiana koloru w palecie jest widoczna dopiero, gdy ten efekt jest aktywny</b> "
-        "(np. palette 3 blue 123456, potem effect 3). effects tylko listuje efekty i kolory.",
+        "(np. effect spectrum, potem palette 3 blue 123456). effects tylko listuje efekty i kolory.",
         f"<b>Motywy per-key</b> ({M('0x86')} odczyt / {M('0x06')} zapis): 23 gradientowe motywy z "
         f"{M('aula-f75-hub')} (np. synthwave, cyberpunk, dracula, matrix, ocean, fire, galaxy, nord, "
         "catppuccin, gruvbox, royal) liczone z geometrii 126 klawiszy (80 z podświetleniem). "

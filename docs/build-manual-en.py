@@ -503,8 +503,8 @@ aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme c
         "at 58 + 2·(hw−1)). The write changes only the effect byte and the new effect's slot bytes, "
         "verified by read-back. --rgb also replaces the chosen color in that effect's palette. "
         "<b>A palette belongs to an effect — a palette color change is visible only when that effect "
-        "is active</b> (e.g. palette 3 blue 123456, then effect 3). effects only lists effects and "
-        "colors.",
+        "is active</b> (e.g. effect spectrum, then palette 3 blue 123456). effects only lists "
+        "effects and colors.",
         f"<b>Per-key themes</b> ({M('0x86')} read / {M('0x06')} write): 23 gradient themes from "
         f"{M('aula-f75-hub')} (e.g. synthwave, cyberpunk, dracula, matrix, ocean, fire, galaxy, "
         "nord, catppuccin, gruvbox, royal) computed from the geometry of 126 keys (80 with LEDs). "

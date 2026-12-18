@@ -365,8 +365,16 @@ aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme c
   the effect byte and the new effect's slot bytes, verified by read-back.
   `--rgb` also replaces the chosen color in that effect's palette. **A palette
   belongs to an effect — a palette color change is visible only when that
-  effect is active** (e.g. `palette 3 blue 123456`, then `effect 3`). `effects`
-  only lists effects and colors (no keyboard needed).
+  effect is active** (e.g. `effect spectrum`, then `palette 3 blue 123456`). `effects`
+  only lists effects and colors (no keyboard needed). Example — `effect spectrum`
+  (effect 3), color 2 (`blue`) replaced by `#123456`:
+
+  ```bash
+  aula-f75-polish-config effect spectrum
+  aula-f75-polish-config palette 3 blue 123456
+  ```
+
+  `palette 3` without a color prints a hint with these commands to stderr.
 - **Per-key themes** (`0x86` read / `0x06` write): 23 gradient themes from
   `aula-f75-hub` (e.g. `synthwave`, `cyberpunk`, `dracula`, `matrix`, `ocean`,
   `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`, `royal`) computed from the

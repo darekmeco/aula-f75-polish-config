@@ -85,8 +85,8 @@ każdą operacją czeka, aż wszystkie klawisze będą puszczone (maks. 5 s), ż
 firmware nie zgubił zdarzenia key-release.
 
 Pełna pomoc (wszystkie tryby, podkomendy, przykłady): `aula-f75-polish-config -h`,
-a osobno dla podkomend: `aula-f75-polish-config palette -h` oraz
-`aula-f75-polish-config preset -h`.
+a osobno dla podkomend: `palette -h`, `effect -h`, `effects -h`, `preset -h`,
+`presets -h` (np. `aula-f75-polish-config effect -h`).
 
 ## Palety i motywy
 
@@ -123,7 +123,17 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
   odczyt `0x84`, zapis `0x04` tylko bajtu efektu i slotu nowego efektu, z
   odczytem zwrotnym). `--rgb` dodatkowo podmienia wybrany kolor w palecie efektu.
   **Paleta to kolory efektu — zmiana koloru w palecie jest widoczna dopiero,
-  gdy ten efekt jest aktywny** (np. `palette 3 blue 123456`, potem `effect 3`).
+  gdy ten efekt jest aktywny**. Przykład — efekt `spectrum` z niebieskim
+  kolorem 2 zamienionym na `#123456`:
+
+  ```bash
+  aula-f75-polish-config effect spectrum        # aktywuje efekt 3 na klawiaturze
+  aula-f75-polish-config palette 3 blue 123456  # zmienia kolor w palecie efektu 3
+  ```
+
+  `palette 3` bez koloru tylko odczytuje paletę i wypisuje na stderr podpowiedź
+  z tymi poleceniami; `effects` wypisuje listę efektów i kolorów bez łączenia
+  z klawiaturą.
 - **Motywy per-key**: 23 gradientowe motywy z geometrii klawiszy AULA F75:
   `synthwave`, `cyberpunk`, `dracula`, `matrix`, `sunset`, `volcano`, `aurora`,
   `miami-vice`, `toxic`, `rainbow`, `ocean`, `fire`, `forest`, `sakura`, `frost`,

@@ -359,8 +359,16 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
   `58 + 2·(hw−1)`). Zapis zmienia wyłącznie bajt efektu i slot nowego efektu,
   z odczytem zwrotnym. `--rgb` dodatkowo podmienia wybrany kolor w palecie
   efektu. **Paleta należy do efektu — zmiana koloru w palecie jest widoczna
-  dopiero, gdy ten efekt jest aktywny** (np. `palette 3 blue 123456`, potem
-  `effect 3`). `effects` tylko listuje efekty i kolory (bez klawiatury).
+  dopiero, gdy ten efekt jest aktywny** (np. `effect spectrum`, potem
+  `palette 3 blue 123456`). `effects` tylko listuje efekty i kolory (bez klawiatury).
+  Przykład — `effect spectrum` (efekt 3), kolor 2 (`blue`) zamieniony na `#123456`:
+
+  ```bash
+  aula-f75-polish-config effect spectrum
+  aula-f75-polish-config palette 3 blue 123456
+  ```
+
+  `palette 3` bez koloru wypisuje na stderr podpowiedź z tymi poleceniami.
 - **Motywy per-key** (`0x86` odczyt / `0x06` zapis): 23 gradientowe motywy z
   `aula-f75-hub` (np. `synthwave`, `cyberpunk`, `dracula`, `matrix`, `ocean`,
   `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`, `royal`) liczone z geometrii
