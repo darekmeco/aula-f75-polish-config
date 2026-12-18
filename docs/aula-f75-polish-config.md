@@ -1,0 +1,191 @@
+# AULA F75 — konfiguracja keymapy. Instrukcja obsługi
+
+`aula-f75-polish-config 0.1.0` · USB HID (`258a:010c`) · 18 grudnia 2026
+
+Ten dokument opisuje mały, samodzielny zestaw **aula-f75-polish-config**, który przywraca
+na klawiaturze AULA F75 moją konfigurację klawiszy: **Right Alt** na klawiszu po
+prawej stronie spacji, **Fn** pod klawiszem **F2** oraz **F2** pod **Fn+2**.
+Skrypt działa po kablu (tryb wired) i nie wymaga żadnych zewnętrznych bibliotek
+Pythona ani projektu `aula-f75-hub`.
+
+## Konfiguracja w skrócie
+
+| Warstwa | Slot | Klawisz | Wpisywane bajty | Funkcja |
+|---|---|---|---|---|
+| 0 (base) | 53 | klawisz po prawej spacji | `00 40 00 00` | Right Alt (AltGr) |
+| 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
+| 1 (Fn) | 13 | 2 (na warstwie Fn) | `00 00 00 3b` | F2 |
+
+## Szybki start
+
+```bash
+cd ~/Projekty/aula-f75-polish-config
+poetry install
+poetry run aula-f75-polish-config --verify
+```
+
+Jeśli stan już odpowiada konfiguracji, zobaczysz
+`OK — konfiguracja już jest na klawiaturze` i kod wyjścia 0. Gdy jest dryf,
+uruchom `poetry run aula-f75-polish-config` bez flag.
+
+## 1. Wymagania
+
+- **Kabel USB-C** i przełącznik z tyłu klawiatury ustawiony na tryb **wired**.
+  Klawiatura wylicza się wtedy jako `258a:010c`.
+- **Linux z regułą udev**, która daje zwykłemu użytkownikowi dostęp do węzła
+  `/dev/hidrawN` klawiatury (feature report `0x06`).
+- **Python ≥ 3.10** oraz **Poetry** (albo bez instalacji: `./apply-config.py`).
+- **Zero zależności runtime**: `pyproject.toml` ma pustą listę `dependencies`;
+  transport HID to standardowe `ioctl` z biblioteki standardowej.
+
+## 2. Instalacja
+
+```bash
+cd ~/Projekty/aula-f75-polish-config
+poetry install                      # tworzy venv i instaluje polecenie aula-f75-polish-config
+poetry run aula-f75-polish-config --verify # sprawdzenie bez zapisu
+```
+
+Alternatywa bez instalacji — uruchomienie bezpośrednio z drzewa projektu:
+
+```bash
+./apply-config.py --verify
+```
+
+## 3. Tryby działania
+
+| Polecenie | Co robi | Kod wyjścia |
+|---|---|---|
+| `aula-f75-polish-config` | czyta stan, wypisuje różnice i zapisuje wyłącznie warstwy, które się różnią | 0 = OK, 1 = błąd |
+| `aula-f75-polish-config --dry-run` | wypisuje różnice, ale niczego nie zapisuje | 0 |
+| `aula-f75-polish-config --verify` | nic nie zapisuje; sprawdza, czy jest dryf względem konfiguracji | 0 = zgodne, 1 = dryf |
+| `aula-f75-polish-config --restore` | przywraca zapisane strony fabryczne z `~/aula-backup/` | 0 / 1 |
+
+Przed każdą komendą można też podać `poetry run`. Skrypt jest idempotentny: gdy
+wszystko się zgadza, nic nie zapisuje.
+
+## 4. Typowe scenariusze
+
+**Po przypadkowej zmianie klawisza lub fabrycznym resecie** — po prostu uruchom:
+
+```bash
+poetry run aula-f75-polish-config
+```
+
+**Sprawdzenie, czy konfiguracja nadal jest na klawiaturze** (np. w skrypcie, cronie):
+
+```bash
+poetry run aula-f75-polish-config --verify || poetry run aula-f75-polish-config
+```
+
+**Powrót do ustawień fabrycznych sprzed zamiany Fn/RAlt:**
+
+```bash
+poetry run aula-f75-polish-config --restore
+```
+
+## 5. Bezpieczeństwo zapisu
+
+- Skrypt odczytuje **całą stronę 512 B** każdej z warstw (0 i 1) i zmienia
+  wyłącznie bajty docelowych slotów.
+- Zapis idzie po **kablu** jako feature report `0x06`, command `0x03`,
+  sub = warstwa, payload 512 B.
+- Po każdym zapisie robi **odczyt zwrotny całej strony** i porównuje bajt w bajt.
+  Przy niezgodności skrypt automatycznie przywraca poprzednią treść strony.
+- Przed zapisem kopia strony trafia do
+  `~/aula-backup/keymap-layer{N}-before-autofix-RRRRMMDD-GODZINA.bin`.
+- Skrypt odmawia pracy, gdy klawisz jest wciśnięty (czeka, aż klawisze będą
+  puszczone), żeby firmware nie zgubił zdarzenia key-release.
+- W trybie `--restore` źródłem są pliki
+  `~/aula-backup/keymap-layer0-page-original.bin` i
+  `keymap-layer1-page-original.bin`.
+
+## 6. Jak to działa (skrót protokołu)
+
+Klawiatura po kablu przyjmuje 520-bajtowe raporty Feature o identyfikatorze `0x06`:
+
+```text
+[0]=06  [1]=command  [2]=sub (warstwa)  [3]=00
+[4]=01  [5]=00  [6..7]=rozmiar payloadu (LE)  [8..]=payload
+
+odczyt keymapy:  command 0x83, sub = 0|1, payload = 512 B
+zapis  keymapy:  command 0x03, sub = 0|1, payload = 512 B
+```
+
+Strona keymapy to 128 slotów po 4 bajty: `[typ, modyfikatory, 0, usage HID]`.
+Slot 127 jest zarezerwowany na stopkę `00 00 5a a5`. W tej konfiguracji: Right
+Alt to bit `0x40` w bajcie modyfikatorów, Fn to typ `0x0d`, a F2 to usage `0x3b`.
+
+## 7. Ograniczenia i uwagi
+
+- Gdy **F2 działa jako Fn**: `F2+2` = F2, `F2+F3` = Alt+Tab.
+  **Uwaga: F2+Esc przytrzymane ~5 s to fabryczny reset** (dawniej Fn+Esc).
+- Dawny skrót `Fn+2` (parowanie Bluetooth slot 2) zastąpiony przez F2.
+  `F2+F2` nadal wysyła „mail” z warstwy Fn (consumer `0x18A`).
+- Rząd F1–F12 bywa w firmware przypięty: jeśli po zapisie F2 nie zachowuje się
+  jak Fn, firmware ignoruje ten slot — użyj `--restore`.
+- Zmiana siedzi w pamięci klawiatury (flash) i przetrwa odłączenie kabla oraz
+  restart komputera.
+- Po fabrycznym resecie (w oryginalnym stanie: Fn+Esc 5 s) wystarczy ponownie
+  uruchomić `aula-f75-polish-config`.
+
+## 8. Rozwiązywanie problemów
+
+| Objaw / komunikat | Przyczyna | Co zrobić |
+|---|---|---|
+| `brak dostępu do /dev/hidrawN — potrzebna reguła udev` | użytkownik nie ma praw do węzła hidraw | zainstaluj regułę udev dla `258a:010c` (np. `70-aula-f75.rules`), przeładuj udev i podłącz kabel ponownie |
+| `nie znaleziono konfiguracyjnego interfejsu AULA F75 (258a:010c, feature report 0x06)` | kabel niepodłączony, zły tryb lub inny model | podłącz kabel USB-C, ustaw przełącznik z tyłu na wired |
+| `DRYF: konfiguracja nie zgadza się z docelową (exit 1)` | ktoś zmienił klawisze lub zrobił reset | uruchom `aula-f75-polish-config` bez flag |
+| `wygląda na to, że jakiś klawisz jest wciśnięty` | trzymany klawisz lub auto-repeat | puść wszystkie klawisze i ponów |
+| `warstwa N: odczyt zwrotny różni się na bajtach …` | firmware nie przyjął zapisu w całości | skrypt sam przywraca poprzedni stan; sprawdź wynik `--verify` |
+| klawisz po prawej spacji nie działa jako Right Alt | inny stan po resecie lub ręcznej zmianie | uruchom `aula-f75-polish-config`, potem `--verify` |
+
+## 9. Pliki i struktura projektu
+
+```text
+~/Projekty/aula-f75-polish-config/
+├── pyproject.toml                     # Poetry 2.x, dependencies = [], entry point aula-f75-polish-config
+├── apply-config.py                    # wrapper: uruchamia pakiet z src/ bez instalacji
+├── README.md
+├── README.en.md                       # English README
+├── LICENSE                            # BSD 3-Clause
+├── docs/
+│   ├── build-manual.py                # generator PDF (PL)
+│   ├── build-manual-en.py             # generator PDF (EN)
+│   ├── aula-f75-polish-config.md             # ten dokument (PL, Markdown)
+│   ├── aula-f75-polish-config.en.md          # wersja angielska (Markdown)
+│   ├── aula-f75-polish-config.pdf            # dokumentacja PL (PDF)
+│   └── aula-f75-polish-config.en.pdf         # dokumentacja EN (PDF)
+└── src/aula_f75_polish_config/
+    ├── __init__.py
+    ├── hid.py                         # wykrywanie 258a:010c, ioctl feature reports, KeyGuard
+    ├── keymap.py                      # strona 512 B: odczyt 0x83, zapis 0x03, WANTED, dryf
+    └── cli.py                         # apply / --dry-run / --verify / --restore
+```
+
+Dane pomocnicze poza projektem: `~/aula-backup/` — pliki stron używane przez
+`--restore` oraz kopie `before-autofix-*.bin`.
+
+## Dodatek: przykładowe wyjście
+
+```text
+$ poetry run aula-f75-polish-config --verify
+klawiatura: /dev/hidraw4 (wired)
+OK — konfiguracja już jest na klawiaturze:
+warstwa 0: klawisz po prawej spacji [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
+```
+
+```text
+$ poetry run aula-f75-polish-config
+klawiatura: /dev/hidraw4 (wired)
+warstwa 0: klawisz po prawej spacji [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
+warstwa 1: 2 (na warstwie Fn) [13] = 07 00 00 06
+  -> do zmiany (warstwa 0): klawisz po prawej spacji [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
+  -> do zmiany (warstwa 1): 2 (na warstwie Fn) [13] -> 00 00 00 3b (F2)
+warstwa 0: zapisana i potwierdzona odczytem
+warstwa 1: zapisana i potwierdzona odczytem
+końcowy stan: OK
+warstwa 0: klawisz po prawej spacji [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
+```
