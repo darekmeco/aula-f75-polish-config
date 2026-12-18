@@ -5,18 +5,23 @@
 [Polski](aula-f75-polish-config.md) · [English](aula-f75-polish-config.en.md)
 
 Ten dokument opisuje mały, samodzielny zestaw **aula-f75-polish-config**, który ustawia
-na klawiaturze AULA F75 moją konfigurację klawiszy: **Right Alt (AltGr)** na
-prawym klawiszu Alt, **Fn** pod klawiszem **F2** oraz **F2** pod **Fn+2**.
+na klawiaturze AULA F75 moją konfigurację klawiszy: fabryczny **Fn** (po prawej
+stronie spacji) działa jako **Right Alt (AltGr)**, klawisz **F2** działa jako
+**Fn**, a **Fn+2** (po zmianie **F2+2**) wysyła **F2**.
 Skrypt działa po kablu (tryb wired) i nie wymaga żadnych zewnętrznych bibliotek
 Pythona ani projektu `aula-f75-hub`.
 
 ## Konfiguracja w skrócie
 
-| Warstwa | Slot | Klawisz | Wpisywane bajty | Funkcja |
-|---|---|---|---|---|
-| 0 (base) | 53 | prawy Alt | `00 40 00 00` | Right Alt (AltGr) |
-| 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
-| 1 (Fn) | 13 | 2 (na warstwie Fn) | `00 00 00 3b` | F2 |
+| Warstwa | Slot | Klawisz (fizycznie) | Fabrycznie | Wpisywane bajty | Po zmianie |
+|---|---|---|---|---|---|
+| 0 (base) | 53 | Fn — na prawo od spacji | Fn | `00 40 00 00` | Right Alt (AltGr) |
+| 0 (base) | 18 | F2 | F2 | `0d 00 00 00` | Fn |
+| 1 (Fn) | 13 | 2 | parowanie Bluetooth (slot 2) | `00 00 00 3b` | F2 |
+
+Czyli: fizyczny klawisz **Fn** (obok spacji) przestaje być Fn i działa jako
+**Right Alt (AltGr)**, funkcja **Fn** przechodzi na klawisz **F2**, a **F2**
+wysyłasz kombinacją **F2+2** (nowy Fn + 2).
 
 Slot to indeks liczony od zera (0–127); każdy slot ma 4 bajty. Skrypt zmienia
 wyłącznie te trzy wpisy — reszta keymapy zostaje nietknięta.
@@ -35,7 +40,7 @@ Jeśli stan już odpowiada konfiguracji, zobaczysz:
 ```text
 klawiatura: /dev/hidraw4 (wired)
 OK — konfiguracja już jest na klawiaturze:
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
 
@@ -231,7 +236,7 @@ a F2 to usage `0x3b`.
 | `brak pliku przywracania` | brak `~/aula-backup/keymap-layer*-page-original.bin` | utwórz pliki według sekcji 5 |
 | `nieprawidłowy plik przywracania` | plik nie ma 512 B lub złej stopki `00 00 5a a5` | odtwórz plik z poprawnej kopii (sekcja 5) |
 | `BŁĄD: nie można utworzyć katalogu kopii …` / `nie można zapisać kopii …` | brak miejsca lub praw do `~/aula-backup` | napraw uprawnienia/miejsce i ponów; nic nie zostało zapisane |
-| prawy Alt nie działa jako Right Alt | inny stan po resecie lub ręcznej zmianie | uruchom `aula-f75-polish-config`, potem `--verify` |
+| klawisz Fn po prawej spacji nie działa jako Right Alt (AltGr) | inny stan po resecie lub ręcznej zmianie | uruchom `aula-f75-polish-config`, potem `--verify` |
 
 ## 10. Pliki i struktura projektu
 
@@ -277,7 +282,7 @@ Stan zgodny z konfiguracją:
 $ poetry run aula-f75-polish-config --verify
 klawiatura: /dev/hidraw4 (wired)
 OK — konfiguracja już jest na klawiaturze:
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
 
@@ -286,13 +291,13 @@ Przykład zapisu przy dryfie:
 ```text
 $ poetry run aula-f75-polish-config
 klawiatura: /dev/hidraw4 (wired)
-warstwa 0: prawy Alt [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
+warstwa 0: klawisz Fn [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
 warstwa 1: 2 (na warstwie Fn) [13] = 07 00 00 06
-  -> do zmiany (warstwa 0): prawy Alt [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
+  -> do zmiany (warstwa 0): klawisz Fn [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
   -> do zmiany (warstwa 1): 2 (na warstwie Fn) [13] -> 00 00 00 3b (F2)
 warstwa 0: zapisana i potwierdzona odczytem
 warstwa 1: zapisana i potwierdzona odczytem
 końcowy stan: OK
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```

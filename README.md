@@ -5,11 +5,15 @@
 Samodzielny skrypt, który ustawia na klawiaturze **AULA F75** (tryb przewodowy,
 `258a:010c`) moją konfigurację klawiszy:
 
-| Warstwa | Slot | Klawisz | Bajty | Funkcja |
-|---|---|---|---|---|
-| 0 (base) | 53 | prawy Alt | `00 40 00 00` | Right Alt (AltGr) |
-| 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
-| 1 (Fn) | 13 | 2 | `00 00 00 3b` | F2 |
+| Warstwa | Slot | Klawisz (fizycznie) | Fabrycznie | Wpisywane bajty | Po zmianie |
+|---|---|---|---|---|---|
+| 0 (base) | 53 | Fn — na prawo od spacji | Fn | `00 40 00 00` | Right Alt (AltGr) |
+| 0 (base) | 18 | F2 | F2 | `0d 00 00 00` | Fn |
+| 1 (Fn) | 13 | 2 | parowanie Bluetooth (slot 2) | `00 00 00 3b` | F2 |
+
+Czyli: fizyczny klawisz **Fn** (obok spacji) przestaje być Fn i działa jako
+**Right Alt (AltGr)**, funkcja **Fn** przechodzi na klawisz **F2**, a **F2**
+wysyłasz kombinacją **F2+2** (nowy Fn + 2).
 
 Slot to indeks liczony od zera; każdy slot ma 4 bajty. Skrypt zmienia wyłącznie
 te trzy wpisy — reszta keymapy zostaje nietknięta.

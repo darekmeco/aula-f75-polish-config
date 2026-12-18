@@ -5,11 +5,15 @@
 A self-contained script that applies my key layout to the **AULA F75** keyboard
 over USB (wired mode, `258a:010c`):
 
-| Layer | Slot | Key | Bytes | Function |
-|---|---|---|---|---|
-| 0 (base) | 53 | right Alt | `00 40 00 00` | Right Alt (AltGr) |
-| 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
-| 1 (Fn) | 13 | 2 | `00 00 00 3b` | F2 |
+| Layer | Slot | Key (physical) | Factory default | Bytes written | After change |
+|---|---|---|---|---|---|
+| 0 (base) | 53 | Fn — right of the space bar | Fn | `00 40 00 00` | Right Alt (AltGr) |
+| 0 (base) | 18 | F2 | F2 | `0d 00 00 00` | Fn |
+| 1 (Fn) | 13 | 2 | Bluetooth pairing (slot 2) | `00 00 00 3b` | F2 |
+
+In other words: the physical **Fn** key (next to the space bar) stops acting as
+Fn and becomes **Right Alt (AltGr)**, **Fn** moves to the **F2** key, and **F2**
+is sent with **F2+2** (new Fn + 2).
 
 Slots are zero-based and each slot is 4 bytes. The script changes only these
 three entries; the rest of the keymap is left untouched.

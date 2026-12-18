@@ -158,22 +158,26 @@ def build():
 
     story.append(P(
         "This document describes a small, self-contained tool — <b>aula-f75-polish-config</b> — "
-        "that sets my key layout on the AULA F75 keyboard: <b>Right Alt (AltGr)</b> on the right "
-        "Alt key, <b>Fn</b> on the <b>F2</b> key, and <b>F2</b> on <b>Fn+2</b>. The script "
+        "that sets my key layout on the AULA F75 keyboard: the factory <b>Fn</b> key (right of the "
+        "space bar) acts as <b>Right Alt (AltGr)</b>, the <b>F2</b> key acts as <b>Fn</b>, and "
+        "<b>Fn+2</b> (after the change: <b>F2+2</b>) sends <b>F2</b>. The script "
         "works over the USB cable (wired mode) and needs no third-party Python libraries and no "
         f"{M('aula-f75-hub')} project."))
 
     story.append(P("Configuration at a glance", h1))
     story.append(table(
-        ["Layer", "Slot", "Key", "Bytes written", "Function"],
+        ["Layer", "Slot", "Key (physical)", "Factory default", "Bytes written", "After change"],
         [
-            ["0 (base)", "53", "right Alt", "00 40 00 00", "Right Alt (AltGr)"],
-            ["0 (base)", "18", "F2", "0d 00 00 00", "Fn"],
-            ["1 (Fn)", "13", "2 (on the Fn layer)", "00 00 00 3b", "F2"],
+            ["0 (base)", "53", "Fn — right of the space bar", "Fn", "00 40 00 00", "Right Alt (AltGr)"],
+            ["0 (base)", "18", "F2", "F2", "0d 00 00 00", "Fn"],
+            ["1 (Fn)", "13", "2", "Bluetooth pairing (slot 2)", "00 00 00 3b", "F2"],
         ],
-        [26 * mm, 12 * mm, 42 * mm, 34 * mm, 56 * mm], mono_cols=(1, 3),
+        [20 * mm, 14 * mm, 32 * mm, 30 * mm, 30 * mm, 44 * mm], mono_cols=(1, 4),
     ))
     story.append(Spacer(1, 4))
+    story.append(P("In other words: the physical <b>Fn</b> key (next to the space bar) stops acting as "
+                   "Fn and becomes <b>Right Alt (AltGr)</b>, <b>Fn</b> moves to the <b>F2</b> key, and "
+                   "<b>F2</b> is sent with <b>F2+2</b> (new Fn + 2).", small))
     story.append(P("Slots are zero-based (0–127); each slot is 4 bytes. The script changes only "
                    "these three entries — the rest of the keymap is left untouched.", small))
 
@@ -390,7 +394,7 @@ write keymap: command 0x03, sub = 0|1, payload = 512 B
             ["BŁĄD: nie można utworzyć katalogu kopii … / nie można zapisać kopii …",
              "no space or permissions for ~/aula-backup",
              "fix permissions/space and retry; nothing was written"],
-            ["the right Alt key does not act as Right Alt (AltGr)",
+            ["the Fn key right of the space bar does not act as Right Alt (AltGr)",
              "different state after a reset or manual change",
              "run aula-f75-polish-config, then --verify"],
         ],
@@ -437,7 +441,7 @@ aula-f75-polish-config/
 $ poetry run aula-f75-polish-config --verify
 klawiatura: /dev/hidraw4 (wired)
 OK — konfiguracja już jest na klawiaturze:
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 """))
     story.append(Spacer(1, 3))
@@ -445,14 +449,14 @@ warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
     story.append(code("""
 $ poetry run aula-f75-polish-config
 klawiatura: /dev/hidraw4 (wired)
-warstwa 0: prawy Alt [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
+warstwa 0: klawisz Fn [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
 warstwa 1: 2 (na warstwie Fn) [13] = 07 00 00 06
-  -> do zmiany (warstwa 0): prawy Alt [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
+  -> do zmiany (warstwa 0): klawisz Fn [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
   -> do zmiany (warstwa 1): 2 (na warstwie Fn) [13] -> 00 00 00 3b (F2)
 warstwa 0: zapisana i potwierdzona odczytem
 warstwa 1: zapisana i potwierdzona odczytem
 końcowy stan: OK
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 """))
 

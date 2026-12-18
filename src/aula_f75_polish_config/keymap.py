@@ -23,7 +23,7 @@ ESC_ENTRY = b"\x00\x00\x00\x29"
 
 # (warstwa, slot) -> (docelowe 4 bajty, opis klawisza, opis funkcji)
 WANTED: dict[tuple[int, int], tuple[bytes, str, str]] = {
-    (0, 53): (bytes.fromhex("00400000"), "prawy Alt", "Right Alt"),
+    (0, 53): (bytes.fromhex("00400000"), "klawisz Fn", "Right Alt"),
     (0, 18): (bytes.fromhex("0d000000"), "F2", "Fn"),
     (1, 13): (bytes.fromhex("0000003b"), "2 (na warstwie Fn)", "F2"),
 }

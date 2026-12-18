@@ -5,18 +5,23 @@
 [Polski](aula-f75-polish-config.md) · [English](aula-f75-polish-config.en.md)
 
 This document describes a small, self-contained tool — **aula-f75-polish-config** — that
-sets my key layout on the AULA F75 keyboard: **Right Alt (AltGr)** on the right
-Alt key, **Fn** on the **F2** key, and **F2** on **Fn+2**. The
+sets my key layout on the AULA F75 keyboard: the factory **Fn** key (right of the
+space bar) acts as **Right Alt (AltGr)**, the **F2** key acts as **Fn**, and
+**Fn+2** (after the change: **F2+2**) sends **F2**. The
 script works over the USB cable (wired mode) and needs no third-party Python
 libraries and no `aula-f75-hub` project.
 
 ## Configuration at a glance
 
-| Layer | Slot | Key | Bytes written | Function |
-|---|---|---|---|---|
-| 0 (base) | 53 | right Alt | `00 40 00 00` | Right Alt (AltGr) |
-| 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
-| 1 (Fn) | 13 | 2 (on the Fn layer) | `00 00 00 3b` | F2 |
+| Layer | Slot | Key (physical) | Factory default | Bytes written | After change |
+|---|---|---|---|---|---|
+| 0 (base) | 53 | Fn — right of the space bar | Fn | `00 40 00 00` | Right Alt (AltGr) |
+| 0 (base) | 18 | F2 | F2 | `0d 00 00 00` | Fn |
+| 1 (Fn) | 13 | 2 | Bluetooth pairing (slot 2) | `00 00 00 3b` | F2 |
+
+In other words: the physical **Fn** key (next to the space bar) stops acting as
+Fn and becomes **Right Alt (AltGr)**, **Fn** moves to the **F2** key, and **F2**
+is sent with **F2+2** (new Fn + 2).
 
 Slots are zero-based (0–127); each slot is 4 bytes. The script changes only
 these three entries — the rest of the keymap is left untouched.
@@ -35,7 +40,7 @@ If the keyboard already matches the configuration you will see:
 ```text
 klawiatura: /dev/hidraw4 (wired)
 OK — konfiguracja już jest na klawiaturze:
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
 
@@ -234,7 +239,7 @@ and F2 is usage `0x3b`.
 | `brak pliku przywracania` (missing restore file) | `~/aula-backup/keymap-layer*-page-original.bin` is missing | create the files as described in section 5 |
 | `nieprawidłowy plik przywracania` (invalid restore file) | file is not 512 bytes or has a bad `00 00 5a a5` trailer | recreate it from a valid backup (section 5) |
 | `BŁĄD: nie można utworzyć katalogu kopii …` / `nie można zapisać kopii …` (cannot create backup directory / write backup) | no space or permissions for `~/aula-backup` | fix permissions/space and retry; nothing was written |
-| the right Alt key does not act as Right Alt (AltGr) | different state after a reset or manual change | run `aula-f75-polish-config`, then `--verify` |
+| the Fn key right of the space bar does not act as Right Alt (AltGr) | different state after a reset or manual change | run `aula-f75-polish-config`, then `--verify` |
 
 ## 10. Project files and structure
 
@@ -282,7 +287,7 @@ State matching the configuration:
 $ poetry run aula-f75-polish-config --verify
 klawiatura: /dev/hidraw4 (wired)
 OK — konfiguracja już jest na klawiaturze:
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
 
@@ -291,13 +296,13 @@ Example write on drift:
 ```text
 $ poetry run aula-f75-polish-config
 klawiatura: /dev/hidraw4 (wired)
-warstwa 0: prawy Alt [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
+warstwa 0: klawisz Fn [53] = 0d 00 00 00, F2 [18] = 00 00 00 3b
 warstwa 1: 2 (na warstwie Fn) [13] = 07 00 00 06
-  -> do zmiany (warstwa 0): prawy Alt [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
+  -> do zmiany (warstwa 0): klawisz Fn [53] -> 00 40 00 00 (Right Alt), F2 [18] -> 0d 00 00 00 (Fn)
   -> do zmiany (warstwa 1): 2 (na warstwie Fn) [13] -> 00 00 00 3b (F2)
 warstwa 0: zapisana i potwierdzona odczytem
 warstwa 1: zapisana i potwierdzona odczytem
 końcowy stan: OK
-warstwa 0: prawy Alt [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 0: klawisz Fn [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
