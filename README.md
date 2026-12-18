@@ -87,6 +87,7 @@ aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich 
 aula-f75-polish-config palette static --reset     # fabryczne kolory jednej palety
 aula-f75-polish-config presets                    # lista 23 motywów per-key
 aula-f75-polish-config preset synthwave           # zastosuj motyw
+aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorach motywu (bez zapisu)
 ```
 
 - **Palety efektów**: 23 palety (numer = numer efektu, 0–22) po 7 kolorów RGB.
@@ -97,6 +98,9 @@ aula-f75-polish-config preset synthwave           # zastosuj motyw
   `dracula`, `matrix`, `ocean`, `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`)
   z geometrii klawiszy AULA F75. Zapis ustawia efekt `custom` (32) w bloku LED
   (`0x04`) i wysyła tabelę kolorów klawiszy `0x06` (378 B), z odczytem zwrotnym.
+- **Podgląd ASCII**: `preset --show NAZWA` rysuje w terminalu układ klawiatury
+  80 podświetlanych klawiszy w kolorach motywu (24-bitowy kolor tła i
+  kontrastowego tekstu), bez łączenia z klawiaturą i bez zapisu.
 - Zmiany świateł nie tworzą kopii w `~/aula-backup/`; palety można przywrócić
   do fabrycznych przez `palette --reset`.
 - Kolory palet: `red, green, blue, yellow, purple, cyan, white` lub `0–6`;
@@ -208,6 +212,7 @@ src/aula_f75_polish_config/keymap.py     # strona 512 B: odczyt 0x83 / zapis 0x0
 src/aula_f75_polish_config/layout.py     # geometria 126 klawiszy (z aula-f75-hub)
 src/aula_f75_polish_config/presets.py    # 23 motywy per-key (z aula-f75-hub)
 src/aula_f75_polish_config/lighting.py   # palety 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+src/aula_f75_polish_config/keyboard_art.py # podgląd klawiatury w ASCII (preset --show)
 src/aula_f75_polish_config/cli.py        # keymapa + podkomendy palette/preset(s)
 tests/test_cli.py                        # testy keymapy i CLI (unittest, bez sprzętu)
 tests/test_lighting.py                   # testy palet i motywów (unittest, bez sprzętu)

@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import lighting, presets
+from . import keyboard_art, lighting, presets
 from .hid import HidError, HidTransport
 from .keymap import TRAILER, TRAILER_OFFSET, describe, describe_target, desired_page, drifted_layers, read_page, write_page
 
@@ -135,6 +135,7 @@ def _preset_epilog() -> str:
 Przykłady:
   aula-f75-polish-config presets                    # lista 23 motywów
   aula-f75-polish-config preset synthwave           # zastosuj motyw
+  aula-f75-polish-config preset --show royal        # podgląd klawiatury w ASCII (bez zapisu)
   aula-f75-polish-config preset NAZWA               # dowolny motyw z listy
   aula-f75-polish-config preset -h                  # ta pomoc
 
@@ -219,7 +220,7 @@ def _cmd_presets(argv: list[str]) -> int:
             formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         ap.parse_args(argv[1:])
-        name = None
+        name, show = None, False
     else:
         ap = argparse.ArgumentParser(
             prog="aula-f75-polish-config preset",
@@ -228,7 +229,22 @@ def _cmd_presets(argv: list[str]) -> int:
             formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         ap.add_argument("name", nargs="?", help="nazwa motywu (bez nazwy: lista)")
-        name = ap.parse_args(argv[1:]).name
+        ap.add_argument("--show", action="store_true",
+                        help="pokaż klawiaturę w ASCII pokolorowaną motywem (bez zapisu)")
+        a = ap.parse_args(argv[1:])
+        name, show = a.name, a.show
+
+    if show:
+        if name is None:
+            print("błąd: --show wymaga nazwy motywu (np. preset --show royal)")
+            return 1
+        if name not in presets.PRESET_BY_NAME:
+            print(f"błąd: nieznany motyw: {name!r} (lista: aula-f75-polish-config presets)")
+            return 1
+        preset = presets.PRESET_BY_NAME[name]
+        print(f"Motyw: {name} — {preset.description}")
+        print(keyboard_art.render_keyboard(name))
+        return 0
 
     if name is None:
         for p in presets.PRESETS:
@@ -276,6 +292,7 @@ Przykłady:
   aula-f75-polish-config palette --reset     # fabryczne kolory wszystkich palet
   aula-f75-polish-config presets             # lista 23 motywów per-key (bez klawiatury)
   aula-f75-polish-config preset synthwave    # zastosuj motyw (LED 0x04 + per-key 0x06)
+  aula-f75-polish-config preset --show royal # podgląd klawiatury w ASCII (bez zapisu)
 
 Podkomendy (szczegóły: aula-f75-polish-config <podkomenda> -h):
   palette   kolory 23 efektów (7 RGB każdy): podgląd, ustawianie, --reset

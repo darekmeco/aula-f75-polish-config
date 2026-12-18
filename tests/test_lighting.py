@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from aula_f75_polish_config import cli, layout, lighting, presets  # noqa: E402
+from aula_f75_polish_config import cli, keyboard_art, layout, lighting, presets  # noqa: E402
 from aula_f75_polish_config.hid import HidError  # noqa: E402
 
 
@@ -346,6 +346,42 @@ class HelpTest(unittest.TestCase):
         out = self.help(["presets", "-h"])
         for text in ("synthwave", "cyberpunk", "preset NAZWA"):
             self.assertIn(text, out)
+
+
+class KeyboardArtTest(unittest.TestCase):
+    def test_royal_keyboard_contains_all_keys_and_colors(self) -> None:
+        art = keyboard_art.render_keyboard("royal")
+        self.assertEqual(art.count("\x1b[48;2;"), 80)
+        for label in ("Esc", "F1", "Space", "Enter", "Ctrl", "PgUp", "Alt"):
+            self.assertIn(label, art)
+        colors = presets.render(presets.PRESET_BY_NAME["royal"])
+        r, g, b = colors[layout.key_index("esc")]
+        self.assertIn(f"\x1b[48;2;{r};{g};{b}m", art)
+        self.assertNotIn("↑", art)
+        self.assertEqual(len(art.strip().splitlines()), 6)
+
+    def test_show_is_preview_only(self) -> None:
+        out = io.StringIO()
+        with mock.patch.object(cli, "HidTransport", side_effect=AssertionError("no device")), \
+                redirect_stdout(out):
+            rc = cli.run(["preset", "--show", "royal"])
+        self.assertEqual(rc, 0)
+        text = out.getvalue()
+        self.assertIn("royal", text)
+        self.assertIn("\x1b[48;2;", text)
+        self.assertIn("Esc", text)
+
+    def test_show_requires_known_theme(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = cli.run(["preset", "--show"])
+        self.assertEqual(rc, 1)
+        self.assertIn("błąd:", out.getvalue())
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = cli.run(["preset", "--show", "no-such"])
+        self.assertEqual(rc, 1)
+        self.assertIn("błąd:", out.getvalue())
 
 
 if __name__ == "__main__":

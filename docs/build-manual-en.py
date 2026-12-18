@@ -428,6 +428,7 @@ aula-f75-polish-config/
     ├── layout.py                      # 126-key layout geometry (from aula-f75-hub)
     ├── presets.py                     # 23 per-key themes (from aula-f75-hub)
     ├── lighting.py                    # palettes 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+    ├── keyboard_art.py                # ASCII keyboard preview (preset --show)
     └── cli.py                         # keymap + palette/preset(s)
 """))
     story.append(Spacer(1, 3))
@@ -451,6 +452,7 @@ aula-f75-polish-config palette --reset            # factory colors for all palet
 aula-f75-polish-config palette static --reset     # factory colors for one palette
 aula-f75-polish-config presets                    # list the 23 per-key themes
 aula-f75-polish-config preset synthwave           # apply a theme
+aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme colors (no write)
 """))
     story.append(Spacer(1, 3))
     story.extend(bullets([
@@ -466,6 +468,8 @@ aula-f75-polish-config preset synthwave           # apply a theme
         "Applying a theme sets the custom effect (32) in the LED block (0x84/0x04, only byte 10 "
         "changes) and writes the 378-byte table R×126, G×126, B×126, verified by read-back. "
         f"{M('presets')} (or {M('preset')} without a name) only lists themes and needs no keyboard.",
+        f"{M('preset --show NAME')} draws the keyboard (80 backlit keys) in the terminal in the "
+        "theme colors — no keyboard connection and no write.",
         "Lighting changes do not create ~/aula-backup/ copies; on read-back mismatch the script "
         "exits with code 1.",
         f"Source of the palette, theme and geometry code: {M('aula-f75-hub')} (MIT, © 2026 Baki "

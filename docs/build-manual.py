@@ -420,6 +420,7 @@ aula-f75-polish-config/
     ├── layout.py                      # geometria 126 klawiszy (z aula-f75-hub)
     ├── presets.py                     # 23 motywy per-key (z aula-f75-hub)
     ├── lighting.py                    # palety 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+    ├── keyboard_art.py                # podgląd klawiatury w ASCII (preset --show)
     └── cli.py                         # keymapa + palette/preset(s)
 """))
     story.append(Spacer(1, 3))
@@ -441,6 +442,7 @@ aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich 
 aula-f75-polish-config palette static --reset     # fabryczne kolory jednej palety
 aula-f75-polish-config presets                    # lista 23 motywów per-key
 aula-f75-polish-config preset synthwave           # zastosuj motyw
+aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorach motywu (bez zapisu)
 """))
     story.append(Spacer(1, 3))
     story.extend(bullets([
@@ -456,6 +458,8 @@ aula-f75-polish-config preset synthwave           # zastosuj motyw
         "Zastosowanie motywu ustawia efekt custom (32) w bloku LED (0x84/0x04, zmieniany tylko bajt "
         "10) i zapisuje 378-bajtową tabelę R×126, G×126, B×126, z odczytem zwrotnym. "
         f"{M('presets')} (lub {M('preset')} bez nazwy) tylko listuje motywy i nie wymaga klawiatury.",
+        f"{M('preset --show NAZWA')} rysuje w terminalu układ klawiatury (80 podświetlanych "
+        "klawiszy) w kolorach motywu — bez łączenia z klawiaturą i bez zapisu.",
         "Zmiany świateł nie tworzą kopii w ~/aula-backup/; przy błędzie odczytu zwrotnego skrypt "
         "kończy się kodem 1.",
         f"Źródło kodu palet, motywów i geometrii: {M('aula-f75-hub')} (MIT, © 2026 Baki Akyol) — "

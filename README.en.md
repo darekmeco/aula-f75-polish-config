@@ -87,6 +87,7 @@ aula-f75-polish-config palette --reset            # factory colors for all palet
 aula-f75-polish-config palette static --reset     # factory colors for one palette
 aula-f75-polish-config presets                    # list the 23 per-key themes
 aula-f75-polish-config preset synthwave           # apply a theme
+aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme colors (no write)
 ```
 
 - **Effect palettes**: 23 palettes (index = effect number, 0–22) of 7 RGB colors
@@ -98,6 +99,9 @@ aula-f75-polish-config preset synthwave           # apply a theme
   built from the AULA F75 key geometry. Applying one sets the `custom` effect (32)
   in the LED block (`0x04`) and writes the 378-byte per-key color table (`0x06`),
   with read-back verification.
+- **ASCII preview**: `preset --show NAME` draws the 80 backlit keys of the
+  keyboard in the theme colors in the terminal (24-bit background and contrasting
+  foreground), without connecting to or writing the keyboard.
 - Lighting changes do not create `~/aula-backup/` copies; palettes can always be
   restored to factory colors with `palette --reset`.
 - Palette color names: `red, green, blue, yellow, purple, cyan, white` or `0–6`;
@@ -210,6 +214,7 @@ src/aula_f75_polish_config/keymap.py     # 512-byte page: read 0x83 / write 0x03
 src/aula_f75_polish_config/layout.py     # 126-key layout geometry (from aula-f75-hub)
 src/aula_f75_polish_config/presets.py    # 23 per-key themes (from aula-f75-hub)
 src/aula_f75_polish_config/lighting.py   # palettes 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+src/aula_f75_polish_config/keyboard_art.py # ASCII keyboard preview (preset --show)
 src/aula_f75_polish_config/cli.py        # keymap + palette/preset(s) subcommands
 tests/test_cli.py                        # keymap and CLI unit tests (unittest, no hardware)
 tests/test_lighting.py                   # palette and theme unit tests (unittest, no hardware)
