@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import sys
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -327,14 +327,26 @@ class HelpTest(unittest.TestCase):
 
     def test_top_level_help_lists_all_modes_and_subcommands(self) -> None:
         out = self.help(["-h"])
-        for text in ("--dry-run", "--verify", "--restore", "palette", "preset",
-                     "presets", "palette static red ff6000", "preset synthwave"):
+        for text in ("--dry-run", "--verify", "--restore", "palette", "effect",
+                     "effects", "preset", "presets", "palette static red ff6000",
+                     "effect spectrum", "preset synthwave"):
             self.assertIn(text, out)
 
     def test_palette_help(self) -> None:
         out = self.help(["palette", "-h"])
         for text in ("red", "green", "white", "0-6", "ff6000", "--reset",
-                     "static", "breathing", "center-wave"):
+                     "static", "breathing", "center-wave", "effect 3"):
+            self.assertIn(text, out)
+
+    def test_effect_help(self) -> None:
+        out = self.help(["effect", "-h"])
+        for text in ("--brightness", "--speed", "--color", "--rgb", "spectrum",
+                     "custom", "multi", "0-9", "0-4", "0-7"):
+            self.assertIn(text, out)
+
+    def test_effects_help(self) -> None:
+        out = self.help(["effects", "-h"])
+        for text in ("static", "spectrum", "custom", "effect spectrum"):
             self.assertIn(text, out)
 
     def test_preset_help_lists_themes_and_examples(self) -> None:
@@ -382,6 +394,98 @@ class KeyboardArtTest(unittest.TestCase):
             rc = cli.run(["preset", "--show", "no-such"])
         self.assertEqual(rc, 1)
         self.assertIn("błąd:", out.getvalue())
+
+
+class EffectCommandTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = palette_page()
+        self.led = led_block(1)
+        self.fake = FakeLightTransport({
+            (lighting.PALETTE_READ_CMD, 0): self.page,
+            (lighting.LED_READ_CMD, 0): self.led,
+            (lighting.CUSTOM_READ_CMD, 0): bytes(lighting.CUSTOM_LEN),
+        })
+        patches = [
+            mock.patch.object(cli, "HidTransport", lambda: self.fake),
+            mock.patch.object(lighting, "LIGHT_SETTLE", 0),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_cli(self, argv: list[str]) -> tuple[int, str]:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = cli.run(argv)
+        return rc, out.getvalue()
+
+    def test_apply_effect_changes_led_only_in_allowed_bytes(self) -> None:
+        b = bytearray(led_block(1))
+        b[lighting.effect_slot_offset(3)] = 5       # brightness
+        b[lighting.effect_slot_offset(3) + 1] = 0x23  # speed 2, color 3
+        self.fake.tables[(lighting.LED_READ_CMD, 0)] = bytes(b)
+        old = self.fake.tables[(lighting.LED_READ_CMD, 0)]
+        lighting.apply_effect(self.fake, 3, brightness=7, speed=1, color=2)
+        new = lighting.read_led(self.fake)
+        self.assertEqual(new[lighting.LED_EFFECT_OFFSET], 3)
+        slot = lighting.read_slot(new, 3)
+        self.assertEqual((slot.brightness, slot.speed, slot.color), (7, 1, 2))
+        self.assertEqual(new[:lighting.LED_EFFECT_OFFSET], old[:lighting.LED_EFFECT_OFFSET])
+        self.assertEqual(new[lighting.LED_EFFECT_OFFSET + 1:lighting.effect_slot_offset(3)],
+                         old[lighting.LED_EFFECT_OFFSET + 1:lighting.effect_slot_offset(3)])
+
+    def test_apply_effect_rgb_changes_palette_and_effect(self) -> None:
+        lighting.apply_effect(self.fake, 2, rgb=(1, 2, 3))
+        # default color slot 0 -> palette 2 color 0
+        self.assertEqual(lighting.palette_color(lighting.read_palette(self.fake), 2, 0), (1, 2, 3))
+        self.assertEqual(lighting.read_led(self.fake)[lighting.LED_EFFECT_OFFSET], 2)
+
+    def test_write_led_refuses_unknown_byte_changes(self) -> None:
+        bad = bytearray(led_block(1))
+        bad[57] = 0x99
+        with self.assertRaises(HidError):
+            lighting.write_led(self.fake, bytes(bad))
+        self.assertEqual(self.fake.writes, [])
+
+    def test_effect_command(self) -> None:
+        rc, out = self.run_cli(["effect", "spectrum", "-b", "4", "-s", "2", "-c", "blue"])
+        self.assertEqual(rc, 0)
+        self.assertIn("spectrum", out)
+        self.assertEqual(lighting.read_led(self.fake)[lighting.LED_EFFECT_OFFSET], 3)
+        slot = lighting.read_slot(lighting.read_led(self.fake), 3)
+        self.assertEqual((slot.brightness, slot.speed, slot.color), (4, 2, 2))
+
+    def test_effect_command_number_and_rgb(self) -> None:
+        rc, out = self.run_cli(["effect", "2", "--rgb", "ff6000"])
+        self.assertEqual(rc, 0)
+        self.assertIn("breathing", out)
+        self.assertEqual(lighting.read_led(self.fake)[lighting.LED_EFFECT_OFFSET], 2)
+
+    def test_effect_command_errors(self) -> None:
+        for argv in (["effect", "nonsense"], ["effect", "99"], ["effect", "3", "--rgb", "ff6000"],
+                     ["effect", "2", "-c", "magenta"]):
+            rc, out = self.run_cli(argv)
+            self.assertEqual(rc, 1, argv)
+            self.assertIn("błąd:", out)
+
+    def test_effects_lists_without_keyboard(self) -> None:
+        out = io.StringIO()
+        with mock.patch.object(cli, "HidTransport", side_effect=AssertionError("no device")), \
+                redirect_stdout(out):
+            rc = cli.run(["effects"])
+        self.assertEqual(rc, 0)
+        text = out.getvalue()
+        self.assertIn("spectrum", text)
+        self.assertIn("32  custom", text)
+        self.assertIn("7=multi", text)
+
+    def test_palette_single_shows_hint(self) -> None:
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc, out = self.run_cli(["palette", "3"])
+        self.assertEqual(rc, 0)
+        self.assertIn("spectrum", out)
+        self.assertIn("effect 3", err.getvalue())
 
 
 if __name__ == "__main__":

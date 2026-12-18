@@ -242,6 +242,8 @@ aula-f75-polish-config --verify
             ["aula-f75-polish-config --restore", "writes the pages from page-original.bin files (section 5)", "0 = OK, 1 = error"],
             ["aula-f75-polish-config -h / --help", "full help: modes, subcommands, examples", "0"],
             ["aula-f75-polish-config palette …", "view, set, --reset effect palettes (section 11)", "0 = OK, 1 = error"],
+            ["aula-f75-polish-config effect …", "activate effect 1–34, set brightness/speed/color or --rgb (section 11)", "0 = OK, 1 = error"],
+            ["aula-f75-polish-config effects", "list lighting effects and colors (no keyboard needed)", "0"],
             ["aula-f75-polish-config preset …", "list or apply a theme; --show = ASCII preview, no write (section 11)", "0 = OK, 1 = error"],
             ["aula-f75-polish-config presets", "list the 23 per-key themes (no keyboard needed)", "0"],
         ],
@@ -252,6 +254,7 @@ aula-f75-polish-config --verify
         "The <font face='DejaVuMono'>--dry-run</font>, <font face='DejaVuMono'>--verify</font> and "
         "<font face='DejaVuMono'>--restore</font> flags are mutually exclusive. Subcommands have "
         "their own help: <font face='DejaVuMono'>palette -h</font>, "
+        "<font face='DejaVuMono'>effect -h</font>, <font face='DejaVuMono'>effects -h</font>, "
         "<font face='DejaVuMono'>preset -h</font>, <font face='DejaVuMono'>presets -h</font>. "
         "Every command may be "
         "prefixed with <font face='DejaVuMono'>poetry run</font>. The script is idempotent: when "
@@ -413,7 +416,10 @@ write keymap: command 0x03, sub = 0|1, payload = 512 B
             ["klawiatura nie zapisała 0x0a / 0x06 / 0x04", "read-back differs from what was sent",
              "retry; the lighting was not changed"],
             ["błąd: nieznany efekt / kolor / motyw", "typo in a name or number",
-             "check palette -h, preset -h, presets"],
+             "check effects, palette -h, preset -h, presets"],
+            ["efekt ... nie ma ustawienia koloru RGB", "--rgb for an effect without its own color (e.g. spectrum)",
+             "use -c (color 0-7) or pick another effect"],
+            ["numer efektu musi być 1-34", "bad number in effect", "effects are 1–34; effects lists names"],
             ["the Fn key right of the space bar does not act as Right Alt (AltGr)",
              "different state after a reset or manual change",
              "run aula-f75-polish-config, then --verify"],
@@ -449,7 +455,7 @@ aula-f75-polish-config/
     ├── presets.py                     # 23 per-key themes (from aula-f75-hub)
     ├── lighting.py                    # palettes 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
     ├── keyboard_art.py                # ASCII keyboard preview (preset --show)
-    └── cli.py                         # keymap + palette/preset(s)
+    └── cli.py                         # keymap + effect(s)/palette/preset(s)
 """))
     story.append(Spacer(1, 3))
     story.append(P(
@@ -470,6 +476,10 @@ aula-f75-polish-config palette static             # one palette (name or 0-22)
 aula-f75-polish-config palette static red ff6000  # set a color (name/0-6, RRGGBB)
 aula-f75-polish-config palette --reset            # factory colors for all palettes
 aula-f75-polish-config palette static --reset     # factory colors for one palette
+aula-f75-polish-config effects                    # list lighting effects and colors
+aula-f75-polish-config effect spectrum            # activate effect spectrum (3)
+aula-f75-polish-config effect 2 -b 7 -s 2 -c blue # brightness 0-9, speed 0-4, color 0-7
+aula-f75-polish-config effect static --rgb ff6000 # any color in the effect palette
 aula-f75-polish-config presets                    # list the 23 per-key themes
 aula-f75-polish-config preset synthwave           # apply a theme
 aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme colors (no write)
@@ -487,6 +497,14 @@ aula-f75-polish-config preset --show royal        # keyboard in ASCII in theme c
         "15 rainbow-wheel, 16 waterfall, 17 center-flash; indices 0, 9, 14, 18–22 are unnamed "
         "firmware effects (hw0, hw9, hw14, hw18–hw22). Effect 32 (custom) has no palette — it uses "
         "the per-key table.",
+        f"<b>Effects</b> ({M('0x84')} read / {M('0x04')} write of the LED block): "
+        f"{M('effect NAME|NUMBER [-b 0-9] [-s 0-4] [-c color|0-7] [--rgb RRGGBB]')} activates an "
+        "effect (1–34, byte 10 of the LED block) and sets its slot's brightness/speed/color (2 bytes "
+        "at 58 + 2·(hw−1)). The write changes only the effect byte and the new effect's slot bytes, "
+        "verified by read-back. --rgb also replaces the chosen color in that effect's palette. "
+        "<b>A palette belongs to an effect — a palette color change is visible only when that effect "
+        "is active</b> (e.g. palette 3 blue 123456, then effect 3). effects only lists effects and "
+        "colors.",
         f"<b>Per-key themes</b> ({M('0x86')} read / {M('0x06')} write): 23 gradient themes from "
         f"{M('aula-f75-hub')} (e.g. synthwave, cyberpunk, dracula, matrix, ocean, fire, galaxy, "
         "nord, catppuccin, gruvbox, royal) computed from the geometry of 126 keys (80 with LEDs). "

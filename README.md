@@ -98,6 +98,10 @@ aula-f75-polish-config palette static             # jedna paleta (nazwa lub 0-22
 aula-f75-polish-config palette static red ff6000  # ustaw kolor (nazwa/0-6, RRGGBB)
 aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich palet
 aula-f75-polish-config palette static --reset     # fabryczne kolory jednej palety
+aula-f75-polish-config effects                    # lista efektów świetlnych i kolorów
+aula-f75-polish-config effect spectrum            # włącz efekt spectrum (3)
+aula-f75-polish-config effect 2 -b 7 -s 2 -c blue # jasność 0-9, prędkość 0-4, kolor 0-7
+aula-f75-polish-config effect static --rgb ff6000 # dowolny kolor w palecie efektu
 aula-f75-polish-config presets                    # lista 23 motywów per-key
 aula-f75-polish-config preset synthwave           # zastosuj motyw
 aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorach motywu (bez zapisu)
@@ -114,6 +118,12 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
   `0`, `9`, `14`, `18`–`22` to efekty firmware bez nazwy (`hw0`, `hw9`, `hw14`,
   `hw18`–`hw22`). Efekt `32` (`custom`) nie ma palety — używa tabeli per-key
   z motywów.
+- **Efekty**: `effect NAZWA|NUMER [-b 0-9] [-s 0-4] [-c kolor|0-7] [--rgb RRGGBB]`
+  włącza efekt 1–34 i ustawia jasność/prędkość/kolor jego slotu (blok LED:
+  odczyt `0x84`, zapis `0x04` tylko bajtu efektu i slotu nowego efektu, z
+  odczytem zwrotnym). `--rgb` dodatkowo podmienia wybrany kolor w palecie efektu.
+  **Paleta to kolory efektu — zmiana koloru w palecie jest widoczna dopiero,
+  gdy ten efekt jest aktywny** (np. `palette 3 blue 123456`, potem `effect 3`).
 - **Motywy per-key**: 23 gradientowe motywy z geometrii klawiszy AULA F75:
   `synthwave`, `cyberpunk`, `dracula`, `matrix`, `sunset`, `volcano`, `aurora`,
   `miami-vice`, `toxic`, `rainbow`, `ocean`, `fire`, `forest`, `sakura`, `frost`,
@@ -253,7 +263,7 @@ src/aula_f75_polish_config/layout.py     # geometria 126 klawiszy (z aula-f75-hu
 src/aula_f75_polish_config/presets.py    # 23 motywy per-key (z aula-f75-hub)
 src/aula_f75_polish_config/lighting.py   # palety 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
 src/aula_f75_polish_config/keyboard_art.py # podgląd klawiatury w ASCII (preset --show)
-src/aula_f75_polish_config/cli.py        # keymapa + podkomendy palette/preset(s)
+src/aula_f75_polish_config/cli.py        # keymapa + podkomendy effect(s)/palette/preset(s)
 tests/test_cli.py                        # testy keymapy i CLI (unittest, bez sprzętu)
 tests/test_lighting.py                   # testy palet i motywów (unittest, bez sprzętu)
 ```
@@ -279,7 +289,9 @@ python3 -m unittest discover -s tests
 | `DRYF: konfiguracja nie zgadza się z docelową` | ktoś zmienił klawisze lub zrobił reset | uruchom skrypt bez flag |
 | `odczyt 0x8a po kablu nie powiódł się` / `odczyt 0x84 …` | firmware zajęty, brak stopki `5a a5` w odpowiedzi | odczekaj chwilę i ponów; upewnij się, że kabel jest podłączony w trybie wired |
 | `klawiatura nie zapisała 0x0a` / `0x06` / `0x04` | odczyt zwrotny różni się od wysłanego | spróbuj ponownie; oświetlenie nie zostało zmienione |
-| `błąd: nieznany efekt` / `kolor` / `motyw` | literówka w nazwie lub numerze | sprawdź listę: `palette -h`, `preset -h`, `presets` |
+| `błąd: nieznany efekt` / `kolor` / `motyw` | literówka w nazwie lub numerze | sprawdź listę: `effects`, `palette -h`, `preset -h`, `presets` |
+| `efekt ... nie ma ustawienia koloru RGB` | `--rgb` dla efektu bez własnego koloru (np. spectrum, rainbow-wheel) | użyj `-c` (kolor 0-7) albo wybierz inny efekt |
+| `numer efektu musi być 1-34` | zły numer w `effect` | efekty 1–34; nazwy wypisuje `effects` |
 
 ## Uwagi
 

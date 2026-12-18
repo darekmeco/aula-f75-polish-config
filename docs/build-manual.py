@@ -242,6 +242,8 @@ aula-f75-polish-config --verify
             ["aula-f75-polish-config --restore", "wgrywa strony z plików page-original.bin (sekcja 5)", "0 = OK, 1 = błąd"],
             ["aula-f75-polish-config -h / --help", "pełna pomoc: tryby, podkomendy, przykłady", "0"],
             ["aula-f75-polish-config palette …", "podgląd, ustawianie, --reset palet efektów (sekcja 11)", "0 = OK, 1 = błąd"],
+            ["aula-f75-polish-config effect …", "włącz efekt 1–34, ustaw jasność/prędkość/kolor lub --rgb (sekcja 11)", "0 = OK, 1 = błąd"],
+            ["aula-f75-polish-config effects", "lista efektów świetlnych i kolorów (bez klawiatury)", "0"],
             ["aula-f75-polish-config preset …", "lista lub motyw per-key; --show = podgląd ASCII bez zapisu (sekcja 11)", "0 = OK, 1 = błąd"],
             ["aula-f75-polish-config presets", "lista 23 motywów per-key (bez klawiatury)", "0"],
         ],
@@ -251,7 +253,8 @@ aula-f75-polish-config --verify
     story.append(P(
         "Flagi <font face='DejaVuMono'>--dry-run</font>, <font face='DejaVuMono'>--verify</font> i "
         "<font face='DejaVuMono'>--restore</font> wykluczają się wzajemnie. Podkomendy mają własną "
-        "pomoc: <font face='DejaVuMono'>palette -h</font>, <font face='DejaVuMono'>preset -h</font>, "
+        "pomoc: <font face='DejaVuMono'>palette -h</font>, <font face='DejaVuMono'>effect -h</font>, "
+        "<font face='DejaVuMono'>effects -h</font>, <font face='DejaVuMono'>preset -h</font>, "
         "<font face='DejaVuMono'>presets -h</font>. Przed każdą komendą można "
         "podać <font face='DejaVuMono'>poetry run</font>. Skrypt jest idempotentny: gdy wszystko się "
         "zgadza, nic nie zapisuje. Przed operacją czeka, aż klawisze będą puszczone (maks. 5 s).", small))
@@ -405,7 +408,10 @@ zapis  keymapy:  command 0x03, sub = 0|1, payload = 512 B
             ["klawiatura nie zapisała 0x0a / 0x06 / 0x04", "odczyt zwrotny różni się od wysłanego",
              "ponów; oświetlenie nie zostało zmienione"],
             ["błąd: nieznany efekt / kolor / motyw", "literówka w nazwie lub numerze",
-             "sprawdź palette -h, preset -h, presets"],
+             "sprawdź effects, palette -h, preset -h, presets"],
+            ["efekt ... nie ma ustawienia koloru RGB", "--rgb dla efektu bez własnego koloru (np. spectrum)",
+             "użyj -c (kolor 0-7) albo wybierz inny efekt"],
+            ["numer efektu musi być 1-34", "zły numer w effect", "efekty 1–34; nazwy wypisuje effects"],
             ["klawisz Fn po prawej spacji nie działa jako Right Alt (AltGr)", "inny stan po resecie lub ręcznej zmianie",
              "uruchom aula-f75-polish-config, potem --verify"],
         ],
@@ -440,7 +446,7 @@ aula-f75-polish-config/
     ├── presets.py                     # 23 motywy per-key (z aula-f75-hub)
     ├── lighting.py                    # palety 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
     ├── keyboard_art.py                # podgląd klawiatury w ASCII (preset --show)
-    └── cli.py                         # keymapa + palette/preset(s)
+    └── cli.py                         # keymapa + effect(s)/palette/preset(s)
 """))
     story.append(Spacer(1, 3))
     story.append(P(
@@ -459,6 +465,10 @@ aula-f75-polish-config palette static             # jedna paleta (nazwa lub 0-22
 aula-f75-polish-config palette static red ff6000  # ustaw kolor (nazwa/0-6, RRGGBB)
 aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich palet
 aula-f75-polish-config palette static --reset     # fabryczne kolory jednej palety
+aula-f75-polish-config effects                    # lista efektów świetlnych i kolorów
+aula-f75-polish-config effect spectrum            # włącz efekt spectrum (3)
+aula-f75-polish-config effect 2 -b 7 -s 2 -c blue # jasność 0-9, prędkość 0-4, kolor 0-7
+aula-f75-polish-config effect static --rgb ff6000 # dowolny kolor w palecie efektu
 aula-f75-polish-config presets                    # lista 23 motywów per-key
 aula-f75-polish-config preset synthwave           # zastosuj motyw
 aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorach motywu (bez zapisu)
@@ -475,6 +485,13 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
         "6 wave, 7 ripple, 8 twinkle, 10 snake, 11 stream, 12 reactive, 13 center-wave, "
         "15 rainbow-wheel, 16 waterfall, 17 center-flash; indeksy 0, 9, 14, 18–22 to efekty firmware "
         "bez nazwy (hw0, hw9, hw14, hw18–hw22). Efekt 32 (custom) nie ma palety — używa tabeli per-key.",
+        f"<b>Efekty</b> ({M('0x84')} odczyt / {M('0x04')} zapis bloku LED): "
+        f"{M('effect NAZWA|NUMER [-b 0-9] [-s 0-4] [-c kolor|0-7] [--rgb RRGGBB]')} włącza efekt "
+        "1–34 (bajt 10 bloku LED) i ustawia jego slot jasność/prędkość/kolor (2 bajty przy "
+        "58 + 2·(hw−1)). Zapis zmienia wyłącznie bajt efektu i slot nowego efektu, z odczytem "
+        "zwrotnym. --rgb dodatkowo podmienia wybrany kolor w palecie efektu. <b>Paleta należy do "
+        "efektu — zmiana koloru w palecie jest widoczna dopiero, gdy ten efekt jest aktywny</b> "
+        "(np. palette 3 blue 123456, potem effect 3). effects tylko listuje efekty i kolory.",
         f"<b>Motywy per-key</b> ({M('0x86')} odczyt / {M('0x06')} zapis): 23 gradientowe motywy z "
         f"{M('aula-f75-hub')} (np. synthwave, cyberpunk, dracula, matrix, ocean, fire, galaxy, nord, "
         "catppuccin, gruvbox, royal) liczone z geometrii 126 klawiszy (80 z podświetleniem). "

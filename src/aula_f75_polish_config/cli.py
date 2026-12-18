@@ -63,7 +63,7 @@ def _restore(t: HidTransport, pages: dict[int, bytes]) -> int:
     return 0
 
 
-LIGHTING_COMMANDS = ("palette", "preset", "presets")
+LIGHTING_COMMANDS = ("effect", "effects", "palette", "preset", "presets")
 
 
 def _effect_name(hw: int) -> str:
@@ -95,6 +95,26 @@ def _resolve_palette_color(spec: str) -> int:
         f"nieznany kolor: {spec!r} ({', '.join(names)} lub 0-{lighting.PALETTE_COLORS - 1})")
 
 
+def _resolve_effect(spec: str) -> lighting.Effect:
+    if spec.isdigit():
+        hw = int(spec)
+        if 1 <= hw <= lighting.LED_SLOTS:
+            return lighting.EFFECT_BY_HW.get(hw) or lighting.Effect(hw, f"hw{hw}", True, True)
+        raise ValueError(f"numer efektu musi być 1-{lighting.LED_SLOTS}: {hw}")
+    effect = lighting.EFFECT_BY_NAME.get(spec.lower())
+    if effect is None:
+        raise ValueError(f"nieznany efekt: {spec!r} (lista: aula-f75-polish-config effects)")
+    return effect
+
+
+def _resolve_effect_color(spec: str) -> int:
+    if spec.isdigit() and 0 <= int(spec) < len(lighting.COLORS):
+        return int(spec)
+    if spec.lower() in lighting.COLORS:
+        return lighting.COLORS.index(spec.lower())
+    raise ValueError(f"nieznany kolor: {spec!r} ({', '.join(lighting.COLORS)} lub 0-7)")
+
+
 def _format_palette(raw: bytes, hw: int) -> str:
     cols = []
     for i in range(lighting.PALETTE_COLORS):
@@ -118,6 +138,10 @@ Przykłady:
   aula-f75-polish-config palette 2 3 00ffaa         # efekt 2 (breathing), kolor 3 (yellow)
   aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich palet
   aula-f75-polish-config palette breathing --reset  # fabryczne kolory jednej palety
+  aula-f75-polish-config effect 3                    # włącz efekt 3 (spectrum) na klawiaturze
+
+Paleta to kolory efektu — zmiana koloru jest widoczna, gdy ten efekt jest aktywny
+(włącz go: aula-f75-polish-config effect NAZWA|NUMER).
 
 Efekty z nazwą (numer = indeks palety 0-22):
   {", ".join(named)}
@@ -202,6 +226,96 @@ def _cmd_palette(argv: list[str]) -> int:
         targets = [hw] if hw is not None else list(range(lighting.PALETTE_COUNT))
         for target in targets:
             print(_format_palette(raw, target))
+        if hw is not None:
+            hint = (f"(podgląd; zmiana koloru: aula-f75-polish-config palette "
+                    f"{a.effect} red ff6000")
+            if 1 <= hw <= lighting.LED_SLOTS:
+                hint += f"; włączenie efektu: aula-f75-polish-config effect {hw}"
+            print(hint + ")", file=sys.stderr)
+        return 0
+    except (HidError, ValueError) as e:
+        print(f"błąd: {e}")
+        return 1
+    finally:
+        if t is not None:
+            t.close()
+
+
+def _effects_epilog() -> str:
+    return """\
+Przykłady:
+  aula-f75-polish-config effects                # ta lista
+  aula-f75-polish-config effect spectrum        # włącz efekt spectrum (3)
+  aula-f75-polish-config effect 2 -b 7 -s 2 -c blue
+                                                # breathing: jasność 7, prędkość 2, kolor blue
+  aula-f75-polish-config effect static --rgb ff6000
+                                                # static z kolorem #ff6000 w jego palecie
+  aula-f75-polish-config palette 3              # kolory palety efektu 3 (podgląd)
+  aula-f75-polish-config palette 3 blue 123456  # zmień kolor w palecie efektu 3
+
+Efekt 1-34; nazwy: static=1, breathing=2, spectrum=3, ripple-row=4, raindrops=5,
+wave=6, ripple=7, twinkle=8, snake=10, stream=11, reactive=12, center-wave=13,
+rainbow-wheel=15, waterfall=16, center-flash=17, custom=32.
+Jasność 0-9, prędkość 0-4, kolor 0-7 (red, green, blue, yellow, purple, cyan,
+white, multi). Zapis bloku LED: 0x04 z odczytem zwrotnym; tylko po kablu.
+"""
+
+
+def _cmd_effects(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(
+        prog="aula-f75-polish-config effects",
+        description="Lista efektów świetlnych i kolorów (nie wymaga klawiatury).",
+        epilog=_effects_epilog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ap.parse_args(argv)
+    for e in lighting.EFFECTS:
+        opts = [o for o, ok in (("speed", e.speed), ("color", e.color)) if ok]
+        print(f"{e.hw:3}  {e.name:14} {', '.join(opts)}")
+    print("\nKolory: " + ", ".join(f"{i}={c}" for i, c in enumerate(lighting.COLORS)))
+    return 0
+
+
+def _cmd_effect(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(
+        prog="aula-f75-polish-config effect",
+        description="Włącz efekt świetlny i ustaw jego jasność, prędkość lub kolor.",
+        epilog=_effects_epilog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ap.add_argument("effect", help="efekt: nazwa lub numer 1-34")
+    ap.add_argument("-b", "--brightness", type=int, choices=range(10), metavar="0-9",
+                    help="jasność 0-9")
+    ap.add_argument("-s", "--speed", type=int, choices=range(5), metavar="0-4",
+                    help="prędkość 0-4")
+    ap.add_argument("-c", "--color", help="kolor: red..white, multi lub 0-7")
+    ap.add_argument("--rgb", metavar="RRGGBB",
+                    help="dowolny kolor: zastępuje wybrany kolor efektu w jego palecie")
+    a = ap.parse_args(argv)
+    try:
+        effect = _resolve_effect(a.effect)
+        color = _resolve_effect_color(a.color) if a.color is not None else None
+        rgb = lighting.parse_rgb(a.rgb) if a.rgb is not None else None
+        if rgb is not None and (not effect.color or effect.hw >= lighting.PALETTE_COUNT):
+            raise ValueError(f"efekt {effect.name} nie ma ustawienia koloru RGB")
+    except ValueError as e:
+        print(f"błąd: {e}")
+        return 1
+
+    t = None
+    try:
+        t = HidTransport()
+        slot = lighting.apply_effect(t, effect.hw, brightness=a.brightness,
+                                     speed=a.speed, color=color, rgb=rgb)
+        print(f"Efekt: {effect.name} ({effect.hw})")
+        if a.brightness is not None:
+            print(f"Jasność: {slot.brightness}/9")
+        if a.speed is not None:
+            print(f"Prędkość: {slot.speed}/4")
+        if color is not None:
+            print(f"Kolor: {lighting.COLORS[color]}")
+        if rgb is not None:
+            print(f"Kolor w palecie: {lighting.COLORS[slot.color]} -> {lighting.rgb_hex(rgb)}")
         return 0
     except (HidError, ValueError) as e:
         print(f"błąd: {e}")
@@ -275,6 +389,10 @@ def run(argv: list[str] | None = None) -> int:
     if args and args[0] in LIGHTING_COMMANDS:
         if args[0] == "palette":
             return _cmd_palette(args[1:])
+        if args[0] == "effect":
+            return _cmd_effect(args[1:])
+        if args[0] == "effects":
+            return _cmd_effects(args[1:])
         return _cmd_presets(args)
 
     ap = argparse.ArgumentParser(
@@ -290,12 +408,17 @@ Przykłady:
   aula-f75-polish-config palette static      # jedna paleta (nazwa lub 0-22)
   aula-f75-polish-config palette static red ff6000  # ustaw kolor (zapis 0x0A + LED 0x04)
   aula-f75-polish-config palette --reset     # fabryczne kolory wszystkich palet
+  aula-f75-polish-config effects             # lista efektów świetlnych i kolorów
+  aula-f75-polish-config effect spectrum     # włącz efekt spectrum (3)
+  aula-f75-polish-config effect 2 -b 7 -s 2 -c blue  # jasność/prędkość/kolor efektu
   aula-f75-polish-config presets             # lista 23 motywów per-key (bez klawiatury)
   aula-f75-polish-config preset synthwave    # zastosuj motyw (LED 0x04 + per-key 0x06)
   aula-f75-polish-config preset --show royal # podgląd klawiatury w ASCII (bez zapisu)
 
 Podkomendy (szczegóły: aula-f75-polish-config <podkomenda> -h):
   palette   kolory 23 efektów (7 RGB każdy): podgląd, ustawianie, --reset
+  effect    włącz efekt 1-34 i ustaw jasność 0-9, prędkość 0-4, kolor 0-7 lub --rgb
+  effects   lista efektów i kolorów (bez klawiatury)
   preset    zastosuj motyw per-key (efekt custom 32)
   presets   lista 23 motywów per-key
 

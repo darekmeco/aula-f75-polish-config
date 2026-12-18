@@ -116,11 +116,14 @@ projektu:
 | `aula-f75-polish-config --restore` | wgrywa strony z plików `page-original.bin` (patrz sekcja 5) | 0 = OK, 1 = błąd |
 | `aula-f75-polish-config -h` / `--help` | pełna pomoc: tryby, podkomendy, przykłady | 0 |
 | `aula-f75-polish-config palette …` | podgląd, ustawianie, `--reset` palet efektów (sekcja 11) | 0 = OK, 1 = błąd |
+| `aula-f75-polish-config effect …` | włącz efekt 1–34, ustaw jasność/prędkość/kolor lub `--rgb` (sekcja 11) | 0 = OK, 1 = błąd |
+| `aula-f75-polish-config effects` | lista efektów świetlnych i kolorów (bez klawiatury) | 0 |
 | `aula-f75-polish-config preset …` | lista lub zastosowanie motywu per-key; `--show` = podgląd ASCII bez zapisu (sekcja 11) | 0 = OK, 1 = błąd |
 | `aula-f75-polish-config presets` | lista 23 motywów per-key (bez klawiatury) | 0 |
 
 Flagi `--dry-run`, `--verify` i `--restore` wykluczają się wzajemnie. Podkomendy
-mają własną pomoc: `palette -h`, `preset -h`, `presets -h`. Przed każdą
+mają własną pomoc: `palette -h`, `effect -h`, `effects -h`, `preset -h`,
+`presets -h`. Przed każdą
 komendą można też podać `poetry run`. Skrypt jest idempotentny: gdy wszystko się
 zgadza, nic nie zapisuje. Przed operacją czeka, aż wszystkie klawisze będą
 puszczone (maks. 5 s), żeby firmware nie zgubił zdarzenia key-release.
@@ -271,7 +274,9 @@ a F2 to usage `0x3b`.
 | `BŁĄD: nie można utworzyć katalogu kopii …` / `nie można zapisać kopii …` | brak miejsca lub praw do `~/aula-backup` | napraw uprawnienia/miejsce i ponów; nic nie zostało zapisane |
 | `odczyt 0x8a po kablu nie powiódł się` / `odczyt 0x84 …` | firmware zajęty lub brak stopki `5a a5` w odpowiedzi | odczekaj chwilę i ponów; sprawdź kabel i tryb wired |
 | `klawiatura nie zapisała 0x0a` / `0x06` / `0x04` | odczyt zwrotny różni się od wysłanego | ponów; oświetlenie nie zostało zmienione |
-| `błąd: nieznany efekt` / `kolor` / `motyw` | literówka w nazwie lub numerze | sprawdź `palette -h`, `preset -h`, `presets` |
+| `błąd: nieznany efekt` / `kolor` / `motyw` | literówka w nazwie lub numerze | sprawdź `effects`, `palette -h`, `preset -h`, `presets` |
+| `efekt ... nie ma ustawienia koloru RGB` | `--rgb` dla efektu bez własnego koloru (np. spectrum, rainbow-wheel) | użyj `-c` (kolor 0–7) albo wybierz inny efekt |
+| `numer efektu musi być 1-34` | zły numer w `effect` | efekty 1–34; nazwy wypisuje `effects` |
 | klawisz Fn po prawej spacji nie działa jako Right Alt (AltGr) | inny stan po resecie lub ręcznej zmianie | uruchom `aula-f75-polish-config`, potem `--verify` |
 
 ## 10. Pliki i struktura projektu
@@ -303,7 +308,7 @@ aula-f75-polish-config/
     ├── presets.py                     # 23 motywy per-key (z aula-f75-hub)
     ├── lighting.py                    # palety 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
     ├── keyboard_art.py                # podgląd klawiatury w ASCII (preset --show)
-    └── cli.py                         # keymapa + palette/preset(s)
+    └── cli.py                         # keymapa + effect(s)/palette/preset(s)
 ```
 
 Testy nie wymagają klawiatury ani dostępu do `hidraw`:
@@ -326,6 +331,10 @@ aula-f75-polish-config palette static             # jedna paleta (nazwa lub 0-22
 aula-f75-polish-config palette static red ff6000  # ustaw kolor (nazwa/0-6, RRGGBB)
 aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich palet
 aula-f75-polish-config palette static --reset     # fabryczne kolory jednej palety
+aula-f75-polish-config effects                    # lista efektów świetlnych i kolorów
+aula-f75-polish-config effect spectrum            # włącz efekt spectrum (3)
+aula-f75-polish-config effect 2 -b 7 -s 2 -c blue # jasność 0-9, prędkość 0-4, kolor 0-7
+aula-f75-polish-config effect static --rgb ff6000 # dowolny kolor w palecie efektu
 aula-f75-polish-config presets                    # lista 23 motywów per-key
 aula-f75-polish-config preset synthwave           # zastosuj motyw
 aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorach motywu (bez zapisu)
@@ -344,6 +353,14 @@ aula-f75-polish-config preset --show royal        # klawiatura w ASCII w kolorac
   `17` center-flash; indeksy `0`, `9`, `14`, `18`–`22` to efekty firmware bez
   nazwy (`hw0`, `hw9`, `hw14`, `hw18`–`hw22`). Efekt `32` (`custom`) nie ma
   palety — używa tabeli per-key z motywów.
+- **Efekty** (`0x84` odczyt / `0x04` zapis bloku LED): `effect NAZWA|NUMER
+  [-b 0-9] [-s 0-4] [-c kolor|0-7] [--rgb RRGGBB]` włącza efekt 1–34 (bajt 10
+  bloku LED) i ustawia jego slot jasność/prędkość/kolor (2 bajty przy
+  `58 + 2·(hw−1)`). Zapis zmienia wyłącznie bajt efektu i slot nowego efektu,
+  z odczytem zwrotnym. `--rgb` dodatkowo podmienia wybrany kolor w palecie
+  efektu. **Paleta należy do efektu — zmiana koloru w palecie jest widoczna
+  dopiero, gdy ten efekt jest aktywny** (np. `palette 3 blue 123456`, potem
+  `effect 3`). `effects` tylko listuje efekty i kolory (bez klawiatury).
 - **Motywy per-key** (`0x86` odczyt / `0x06` zapis): 23 gradientowe motywy z
   `aula-f75-hub` (np. `synthwave`, `cyberpunk`, `dracula`, `matrix`, `ocean`,
   `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`, `royal`) liczone z geometrii

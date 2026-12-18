@@ -29,6 +29,8 @@ LED_LEN = 128
 LED_MAGIC = b"\x5a\xa5"
 LED_EFFECT_OFFSET = 10
 LED_MAGIC_OFFSET = LED_LEN - 2
+LED_SLOTS = 34
+LED_SLOTS_OFFSET = 58
 PAGE_MAGIC_OFFSET = 506  # 5a a5 sits here in the 512-byte palette page
 
 PALETTE_LEN = 490
@@ -178,17 +180,94 @@ def read_led(t: HidTransport) -> bytes:
     return wired_get(t, LED_READ_CMD, 0, LED_LEN, LED_LEN, magic_at=LED_MAGIC_OFFSET)
 
 
+@dataclass
+class EffectSlot:
+    brightness: int  # 0-9
+    speed: int       # 0-4
+    color: int       # 0-7 palette color index (7 = multi)
+
+
+def effect_slot_offset(hw: int) -> int:
+    if not 1 <= hw <= LED_SLOTS:
+        raise ValueError(f"efekt musi być 1-{LED_SLOTS}: {hw}")
+    return LED_SLOTS_OFFSET + 2 * (hw - 1)
+
+
+def read_slot(led: bytes, hw: int) -> EffectSlot:
+    o = effect_slot_offset(hw)
+    return EffectSlot(led[o], led[o + 1] >> 4, led[o + 1] & 0x0F)
+
+
+def write_slot(led: bytearray, hw: int, slot: EffectSlot) -> None:
+    if not (0 <= slot.brightness <= 9 and 0 <= slot.speed <= 4 and 0 <= slot.color <= 7):
+        raise ValueError("jasność 0-9, prędkość 0-4, kolor 0-7")
+    o = effect_slot_offset(hw)
+    led[o] = slot.brightness
+    led[o + 1] = (slot.speed << 4) | slot.color
+
+
+def write_led(t: HidTransport, led: bytes) -> bool:
+    """Write the 128-byte LED block, changing only known-safe bytes.
+
+    Only the active-effect byte and the two setting bytes of that effect's
+    slot may differ from the block read from the keyboard.
+    """
+    if len(led) != LED_LEN or led[-2:] != LED_MAGIC:
+        raise ValueError("blok LED musi mieć 128 B i stopkę 5a a5")
+    current = read_led(t)
+    new_hw = led[LED_EFFECT_OFFSET]
+    allowed = {LED_EFFECT_OFFSET}
+    if 1 <= new_hw <= LED_SLOTS:
+        o = effect_slot_offset(new_hw)
+        allowed |= {o, o + 1}
+    changed = [i for i in range(LED_LEN) if led[i] != current[i]]
+    unknown = [i for i in changed if i not in allowed]
+    if unknown:
+        raise HidError(f"odmowa: zapis zmieniłby nieznane bajty bloku LED {unknown[:20]}")
+    if not changed:
+        return False
+    wired_put(t, LED_WRITE_CMD, led, lambda: read_led(t))
+    return True
+
+
 def set_effect(t: HidTransport, hw: int) -> bool:
     """Switch the active effect; only byte 10 of the LED block is changed."""
     if not 0 <= hw <= 0xFF:
         raise ValueError(f"numer efektu musi być 0-255: {hw}")
-    led = read_led(t)
-    new = bytearray(led)
+    new = bytearray(read_led(t))
     new[LED_EFFECT_OFFSET] = hw
-    if new == led:
-        return False
-    wired_put(t, LED_WRITE_CMD, bytes(new), lambda: read_led(t))
-    return True
+    return write_led(t, bytes(new))
+
+
+def apply_effect(t: HidTransport, hw: int, brightness: int | None = None,
+                 speed: int | None = None, color: int | None = None,
+                 rgb: tuple[int, int, int] | None = None) -> EffectSlot:
+    """Activate effect `hw` and optionally set its brightness/speed/color.
+
+    With `rgb`, the effect's selected color is replaced in its palette.
+    """
+    effect_slot_offset(hw)
+    if rgb is not None:
+        effect = EFFECT_BY_HW.get(hw)
+        if effect is None or not effect.color or hw >= PALETTE_COUNT:
+            raise ValueError(f"efekt {hw} nie ma ustawienia koloru RGB")
+    led = bytearray(read_led(t))
+    led[LED_EFFECT_OFFSET] = hw
+    slot = read_slot(led, hw)
+    if brightness is not None:
+        slot.brightness = brightness
+    if speed is not None:
+        slot.speed = speed
+    if color is not None:
+        slot.color = color
+    if rgb is not None and slot.color >= PALETTE_COLORS:
+        slot.color = 0
+    write_slot(led, hw, slot)
+    if rgb is not None:
+        raw = read_palette(t)
+        write_palette(t, set_palette_color(raw, hw, slot.color, rgb))
+    write_led(t, bytes(led))
+    return slot
 
 
 def read_custom(t: HidTransport) -> bytes:
