@@ -317,5 +317,36 @@ class CliLightingTest(unittest.TestCase):
 
 
 
+class HelpTest(unittest.TestCase):
+    def help(self, argv: list[str]) -> str:
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as cm:
+            cli.run(argv)
+        self.assertEqual(cm.exception.code, 0)
+        return out.getvalue()
+
+    def test_top_level_help_lists_all_modes_and_subcommands(self) -> None:
+        out = self.help(["-h"])
+        for text in ("--dry-run", "--verify", "--restore", "palette", "preset",
+                     "presets", "palette static red ff6000", "preset synthwave"):
+            self.assertIn(text, out)
+
+    def test_palette_help(self) -> None:
+        out = self.help(["palette", "-h"])
+        for text in ("red", "green", "white", "0-6", "ff6000", "--reset",
+                     "static", "breathing", "center-wave"):
+            self.assertIn(text, out)
+
+    def test_preset_help_lists_themes_and_examples(self) -> None:
+        out = self.help(["preset", "-h"])
+        for text in ("synthwave", "cyberpunk", "gruvbox", "presets", "custom"):
+            self.assertIn(text, out)
+
+    def test_presets_help(self) -> None:
+        out = self.help(["presets", "-h"])
+        for text in ("synthwave", "cyberpunk", "preset NAZWA"):
+            self.assertIn(text, out)
+
+
 if __name__ == "__main__":
     unittest.main()

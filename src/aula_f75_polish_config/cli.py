@@ -105,10 +105,52 @@ def _format_palette(raw: bytes, hw: int) -> str:
     return f"{_effect_name(hw):14} {'  '.join(cols)}"
 
 
+def _palette_epilog() -> str:
+    named = [f"{effect.name}={hw}" for hw, effect in sorted(lighting.EFFECT_BY_HW.items())
+             if hw < lighting.PALETTE_COUNT]
+    colors = ", ".join(lighting.COLORS[:lighting.PALETTE_COLORS])
+    return f"""\
+Przykłady:
+  aula-f75-polish-config palette                    # wszystkie 23 palety
+  aula-f75-polish-config palette static             # jedna paleta
+  aula-f75-polish-config palette 13                 # paleta nr 13 (center-wave)
+  aula-f75-polish-config palette static red ff6000  # ustaw kolor (RRGGBB lub #RRGGBB)
+  aula-f75-polish-config palette 2 3 00ffaa         # efekt 2 (breathing), kolor 3 (yellow)
+  aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich palet
+  aula-f75-polish-config palette breathing --reset  # fabryczne kolory jednej palety
+
+Efekty z nazwą (numer = indeks palety 0-22):
+  {", ".join(named)}
+  (pozostałe numery 0-22: hw0, hw9, hw14, hw18-hw22)
+
+Kolory palet: {colors} (lub 0-6).
+Wartość koloru: RRGGBB lub #RRGGBB. Zapis: 0x0A (490 B palet + zachowany ogon
+strony), potem LED 0x04; oba weryfikowane odczytem zwrotnym. Tylko po kablu.
+"""
+
+
+def _preset_epilog() -> str:
+    names = ", ".join(p.name for p in presets.PRESETS)
+    return f"""\
+Przykłady:
+  aula-f75-polish-config presets                    # lista 23 motywów
+  aula-f75-polish-config preset synthwave           # zastosuj motyw
+  aula-f75-polish-config preset NAZWA               # dowolny motyw z listy
+  aula-f75-polish-config preset -h                  # ta pomoc
+
+Motyw ustawia efekt custom (32) w bloku LED (0x84/0x04) i zapisuje tabelę
+per-key RGB (0x06, 378 B), weryfikując oba odczytem zwrotnym. Tylko po kablu.
+
+Motywy ({len(presets.PRESETS)}): {names}
+"""
+
+
 def _cmd_palette(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(
         prog="aula-f75-polish-config palette",
         description="Kolory efektów (palety 0-22): podgląd, ustawianie, reset.",
+        epilog=_palette_epilog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("effect", nargs="?", help=f"efekt: nazwa lub numer 0-{lighting.PALETTE_COUNT - 1}")
     ap.add_argument("color", nargs="?", help="kolor: red..white lub 0-6")
@@ -170,14 +212,20 @@ def _cmd_palette(argv: list[str]) -> int:
 
 def _cmd_presets(argv: list[str]) -> int:
     if argv[0] == "presets":
-        if len(argv) > 1:
-            print("błąd: presets nie przyjmuje argumentów (motyw: preset NAZWA)")
-            return 1
+        ap = argparse.ArgumentParser(
+            prog="aula-f75-polish-config presets",
+            description="Lista 23 motywów per-key (nie wymaga klawiatury).",
+            epilog=_preset_epilog(),
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        )
+        ap.parse_args(argv[1:])
         name = None
     else:
         ap = argparse.ArgumentParser(
             prog="aula-f75-polish-config preset",
             description="Motyw per-key (efekt custom 32): lista lub zastosowanie.",
+            epilog=_preset_epilog(),
+            formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         ap.add_argument("name", nargs="?", help="nazwa motywu (bez nazwy: lista)")
         name = ap.parse_args(argv[1:]).name
@@ -215,7 +263,28 @@ def run(argv: list[str] | None = None) -> int:
 
     ap = argparse.ArgumentParser(
         prog="aula-f75-polish-config",
-        description="Ustawia moją konfigurację keymapy AULA F75 po kablu (RAlt, F2=Fn, Fn+2=F2).",
+        description="Konfiguracja AULA F75 po kablu: keymapa (Fn/RAlt/F2) oraz oświetlenie (palety, motywy).",
+        epilog="""\
+Przykłady:
+  aula-f75-polish-config                     # keymapa: Fn -> Right Alt, F2 -> Fn, Fn+2 -> F2
+  aula-f75-polish-config --dry-run           # pokaż różnice, nic nie zapisuj
+  aula-f75-polish-config --verify            # sprawdź keymapę (exit 1 = dryf lub błąd)
+  aula-f75-polish-config --restore           # przywróć keymapę z page-original.bin
+  aula-f75-polish-config palette             # wszystkie 23 palety efektów (odczyt 0x8A)
+  aula-f75-polish-config palette static      # jedna paleta (nazwa lub 0-22)
+  aula-f75-polish-config palette static red ff6000  # ustaw kolor (zapis 0x0A + LED 0x04)
+  aula-f75-polish-config palette --reset     # fabryczne kolory wszystkich palet
+  aula-f75-polish-config presets             # lista 23 motywów per-key (bez klawiatury)
+  aula-f75-polish-config preset synthwave    # zastosuj motyw (LED 0x04 + per-key 0x06)
+
+Podkomendy (szczegóły: aula-f75-polish-config <podkomenda> -h):
+  palette   kolory 23 efektów (7 RGB każdy): podgląd, ustawianie, --reset
+  preset    zastosuj motyw per-key (efekt custom 32)
+  presets   lista 23 motywów per-key
+
+Wymaga klawiatury AULA F75 po kablu (258a:010c) i dostępu do /dev/hidrawN.
+""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--dry-run", action="store_true", help="tylko pokaż różnice, nic nie pisz")
