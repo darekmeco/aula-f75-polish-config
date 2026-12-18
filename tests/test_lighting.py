@@ -9,7 +9,72 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from aula_f75_polish_config import layout, presets  # noqa: E402
+from aula_f75_polish_config import layout, lighting, presets  # noqa: E402
+from aula_f75_polish_config.hid import HidError  # noqa: E402
+
+
+def palette_raw() -> bytes:
+    raw = b"".join(bytes(rgb) for _ in range(lighting.PALETTE_COUNT)
+                   for rgb in lighting.DEFAULT_PALETTE)
+    return raw + bytes.fromhex("0300000000cd01")
+
+
+def palette_page() -> bytes:
+    raw = palette_raw()
+    return raw + bytes(16) + bytes.fromhex("5aa500100000")
+
+
+def led_block(effect: int = 1) -> bytes:
+    b = bytearray(lighting.LED_LEN)
+    b[lighting.LED_EFFECT_OFFSET] = effect
+    b[24] = 10
+    b[126:] = lighting.LED_MAGIC
+    return bytes(b)
+
+
+class FakeLightTransport:
+    path = "/dev/fake"
+
+    def __init__(self, tables: dict[tuple[int, int], bytes]):
+        self.tables = dict(tables)
+        self.requests: list[bytes] = []
+        self.writes: list[bytes] = []
+        self.keeps = True
+        self._reply = bytes(520)
+        self.closed = False
+
+    def wait_keys_released(self, quiet: float = 0.4, limit: float = 5.0) -> None:
+        pass
+
+    def set_feature(self, report: bytes) -> None:
+        report = bytes(report)
+        self.requests.append(report)
+        cmd, sub = report[1], report[2]
+        if cmd in (lighting.LED_READ_CMD, lighting.CUSTOM_READ_CMD,
+                   lighting.PALETTE_READ_CMD):
+            data = self.tables.get((cmd, sub))
+            if data is None:
+                self._reply = bytes(520)
+            else:
+                head = bytes([0x06, cmd, sub, 0, 0x01, 0]) + len(data).to_bytes(2, "little")
+                self._reply = (head + data).ljust(520, b"\x00")
+            return
+        self.writes.append(report)
+        length = int.from_bytes(report[6:8], "little")
+        payload = report[8:8 + length]
+        if self.keeps:
+            if cmd == lighting.LED_WRITE_CMD:
+                self.tables[(lighting.LED_READ_CMD, 0)] = payload
+            elif cmd == lighting.CUSTOM_WRITE_CMD:
+                self.tables[(lighting.CUSTOM_READ_CMD, 0)] = payload
+            elif cmd == lighting.PALETTE_WRITE_CMD:
+                self.tables[(lighting.PALETTE_READ_CMD, 0)] = payload
+
+    def get_feature(self) -> bytes:
+        return self._reply
+
+    def close(self) -> None:
+        self.closed = True
 
 
 class PresetRenderTest(unittest.TestCase):
@@ -34,6 +99,110 @@ class PresetRenderTest(unittest.TestCase):
         self.assertEqual(layout.key_index("ğ"), layout.key_index("lbracket"))
         with self.assertRaises(KeyError):
             layout.key_index("no-such-key")
+
+
+class PaletteMathTest(unittest.TestCase):
+    def test_factory_palettes(self) -> None:
+        raw = palette_raw()
+        self.assertEqual(len(raw), lighting.PALETTE_LEN)
+        for hw in range(lighting.PALETTE_COUNT):
+            self.assertEqual([lighting.palette_color(raw, hw, c)
+                              for c in range(lighting.PALETTE_COLORS)],
+                             lighting.DEFAULT_PALETTE)
+
+    def test_set_and_reset(self) -> None:
+        raw = palette_raw()
+        changed = lighting.set_palette_color(raw, 2, 0, (255, 96, 0))
+        self.assertEqual(changed[2 * 21:2 * 21 + 3], bytes([255, 96, 0]))
+        self.assertEqual(lighting.palette_color(changed, 1, 0), (255, 0, 0))
+        self.assertEqual(changed[-7:], raw[-7:])
+        self.assertEqual(lighting.reset_palette(changed, 2), raw)
+        for hw, color in ((23, 0), (1, 7)):
+            with self.assertRaises(ValueError):
+                lighting.palette_color(raw, hw, color)
+
+    def test_rgb_parse_and_hex(self) -> None:
+        self.assertEqual(lighting.parse_rgb("#ff6000"), (255, 96, 0))
+        self.assertEqual(lighting.parse_rgb("ff6000"), (255, 96, 0))
+        self.assertEqual(lighting.rgb_hex((255, 96, 0)), "#ff6000")
+        for bad in ("fff", "#ff60", "gggggg"):
+            with self.assertRaises(ValueError):
+                lighting.parse_rgb(bad)
+
+    def test_custom_table_is_planar(self) -> None:
+        raw = lighting.custom_from_colors({0: (1, 2, 3), 125: (4, 5, 6)})
+        self.assertEqual(len(raw), lighting.CUSTOM_LEN)
+        self.assertEqual((raw[0], raw[126], raw[252]), (1, 2, 3))
+        self.assertEqual((raw[125], raw[251], raw[377]), (4, 5, 6))
+
+
+class LightingTransportTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = palette_page()
+        self.led = led_block()
+        self.custom = bytes(range(126)) * 3
+        self.fake = FakeLightTransport({
+            (lighting.PALETTE_READ_CMD, 0): self.page,
+            (lighting.LED_READ_CMD, 0): self.led,
+            (lighting.CUSTOM_READ_CMD, 0): self.custom,
+        })
+
+    def test_read_palette_page(self) -> None:
+        self.assertEqual(lighting.read_palette(self.fake), palette_raw())
+
+    def test_palette_page_without_magic_is_refused(self) -> None:
+        bad = bytearray(self.page)
+        bad[506] = 0
+        self.fake.tables[(lighting.PALETTE_READ_CMD, 0)] = bytes(bad)
+        with self.assertRaises(HidError):
+            lighting.read_palette(self.fake)
+        self.assertEqual(self.fake.writes, [])
+
+    def test_write_palette_then_led_commit(self) -> None:
+        changed = lighting.set_palette_color(palette_raw(), 2, 0, (255, 96, 0))
+        self.assertTrue(lighting.write_palette(self.fake, changed))
+        self.assertEqual([r[1] for r in self.fake.writes],
+                         [lighting.PALETTE_WRITE_CMD, lighting.LED_WRITE_CMD])
+        page_write = self.fake.writes[0]
+        self.assertEqual(page_write[:8], bytes.fromhex("060a000001000002"))
+        self.assertEqual(page_write[8:8 + 490], changed)
+        self.assertEqual(page_write[8 + 490:8 + 512], self.page[490:512])
+        self.assertEqual(self.fake.writes[1][8:8 + lighting.LED_LEN], self.led)
+        self.assertEqual(lighting.read_palette(self.fake), changed)
+
+    def test_unchanged_palette_not_written(self) -> None:
+        self.assertFalse(lighting.write_palette(self.fake, palette_raw()))
+        self.assertEqual(self.fake.writes, [])
+
+    def test_palette_readback_mismatch(self) -> None:
+        self.fake.keeps = False
+        changed = lighting.set_palette_color(palette_raw(), 1, 0, (1, 2, 3))
+        with self.assertRaises(HidError):
+            lighting.write_palette(self.fake, changed)
+        self.assertEqual([r[1] for r in self.fake.writes], [lighting.PALETTE_WRITE_CMD])
+
+    def test_set_effect_changes_only_effect_byte(self) -> None:
+        self.assertTrue(lighting.set_effect(self.fake, 32))
+        self.assertEqual([r[1] for r in self.fake.writes], [lighting.LED_WRITE_CMD])
+        sent = self.fake.writes[0][8:8 + lighting.LED_LEN]
+        expected = bytearray(self.led)
+        expected[lighting.LED_EFFECT_OFFSET] = 32
+        self.assertEqual(sent, bytes(expected))
+        self.assertFalse(lighting.set_effect(self.fake, 32))
+
+    def test_write_custom_and_noop(self) -> None:
+        new = lighting.custom_from_colors({0: (255, 0, 0), 1: (0, 255, 0)})
+        self.assertTrue(lighting.write_custom(self.fake, new))
+        self.assertEqual([r[1] for r in self.fake.writes], [lighting.CUSTOM_WRITE_CMD])
+        self.assertEqual(self.fake.writes[0][8:8 + lighting.CUSTOM_LEN], new)
+        self.assertEqual(lighting.read_custom(self.fake), new)
+        self.assertFalse(lighting.write_custom(self.fake, new))
+
+    def test_custom_readback_mismatch(self) -> None:
+        self.fake.keeps = False
+        new = lighting.custom_from_colors({0: (255, 0, 0)})
+        with self.assertRaises(HidError):
+            lighting.write_custom(self.fake, new)
 
 
 if __name__ == "__main__":
