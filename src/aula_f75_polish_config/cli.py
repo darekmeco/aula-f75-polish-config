@@ -23,7 +23,18 @@ def _print_state(pages: dict[int, bytes]) -> None:
         print(f"warstwa {layer}: {describe(layer, pages[layer])}")
 
 
+def _rollback(t: HidTransport, pages: dict[int, bytes], layers: list[int]) -> None:
+    """Przywraca poprzednie strony warstw, które zdążyły zostać zmienione."""
+    for layer in reversed(layers):
+        try:
+            write_page(t, layer, pages[layer])
+            print(f"  warstwa {layer}: przywrócono poprzedni stan (odczyt zwrotny OK)")
+        except HidError as e:
+            print(f"  NIE UDAŁO SIĘ PRZYWRÓCIĆ warstwy {layer}: {e}")
+
+
 def _restore(t: HidTransport, pages: dict[int, bytes]) -> int:
+    sources: dict[int, bytes] = {}
     for layer, path in RESTORE_FILES.items():
         try:
             src = path.read_bytes()
@@ -33,11 +44,21 @@ def _restore(t: HidTransport, pages: dict[int, bytes]) -> int:
         if len(src) != 512 or src[TRAILER_OFFSET:] != TRAILER:
             print(f"nieprawidłowy plik przywracania: {path}")
             return 1
+        sources[layer] = src
+
+    written: list[int] = []
+    for layer, src in sources.items():
         if src == pages[layer]:
-            print(f"warstwa {layer}: już jest jak w {path.name}")
+            print(f"warstwa {layer}: już jest jak w {RESTORE_FILES[layer].name}")
             continue
-        write_page(t, layer, src)
-        print(f"warstwa {layer}: przywrócone z {path} (odczyt zwrotny OK)")
+        try:
+            write_page(t, layer, src)
+        except HidError as e:
+            print(f"BŁĄD: {e}; przywracam poprzedni stan")
+            _rollback(t, pages, written + [layer])
+            return 1
+        written.append(layer)
+        print(f"warstwa {layer}: przywrócone z {RESTORE_FILES[layer]} (odczyt zwrotny OK)")
     return 0
 
 
@@ -86,22 +107,30 @@ def run(argv: list[str] | None = None) -> int:
             return 1
 
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        BACKUP.mkdir(exist_ok=True)
+        try:
+            BACKUP.mkdir(exist_ok=True)
+        except OSError as e:
+            print(f"BŁĄD: nie można utworzyć katalogu kopii {BACKUP}: {e.strerror or e}")
+            return 1
+        written: list[int] = []
         for layer in LAYERS:
             if not drift[layer]:
                 continue
             target = desired_page(layer, pages[layer])
-            (BACKUP / f"keymap-layer{layer}-before-autofix-{stamp}.bin").write_bytes(pages[layer])
+            backup_path = BACKUP / f"keymap-layer{layer}-before-autofix-{stamp}.bin"
+            try:
+                backup_path.write_bytes(pages[layer])
+            except OSError as e:
+                print(f"BŁĄD: nie można zapisać kopii {backup_path}: {e.strerror or e}")
+                _rollback(t, pages, written)
+                return 1
             try:
                 write_page(t, layer, target)
             except HidError as e:
-                print(f"BŁĄD: {e}; przywracam warstwę {layer}")
-                try:
-                    write_page(t, layer, pages[layer])
-                    print("  przywrócono poprzedni stan (odczyt zwrotny OK)")
-                except HidError as e2:
-                    print(f"  NIE UDAŁO SIĘ PRZYWRÓCIĆ: {e2}")
+                print(f"BŁĄD: {e}; przywracam poprzedni stan")
+                _rollback(t, pages, written + [layer])
                 return 1
+            written.append(layer)
             print(f"warstwa {layer}: zapisana i potwierdzona odczytem")
 
         final = {layer: read_page(t, layer) for layer in LAYERS}

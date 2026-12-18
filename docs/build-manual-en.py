@@ -108,6 +108,10 @@ def bullets(items):
     return [P(f"•&nbsp;&nbsp;{it}", bullet) for it in items]
 
 
+def M(text):
+    return f"<font face='DejaVuMono'>{text}</font>"
+
+
 def on_page(canv, doc):
     canv.saveState()
     if doc.page == 1:
@@ -134,6 +138,7 @@ def on_page(canv, doc):
 def build():
     story = []
 
+    # ---- cover / header ----
     banner = Table([
         [P("AULA F75", cover_title)],
         [P("Keymap configuration — user manual", cover_sub)],
@@ -151,12 +156,12 @@ def build():
     story.append(banner)
     story.append(Spacer(1, 10))
 
-    story.append(P("This document describes a small, self-contained tool — <b>aula-f75-polish-config</b> — "
-                   "that restores my key layout on the AULA F75 keyboard: <b>Right Alt</b> on the "
-                   "key to the right of the space bar, <b>Fn</b> on the <b>F2</b> key, and "
-                   "<b>F2</b> on <b>Fn+2</b>. The script works over the USB cable (wired mode) and "
-                   "needs no third-party Python libraries and no "
-                   "<font face='DejaVuMono'>aula-f75-hub</font> project."))
+    story.append(P(
+        "This document describes a small, self-contained tool — <b>aula-f75-polish-config</b> — "
+        "that sets my key layout on the AULA F75 keyboard: <b>Right Alt</b> on the key to the right "
+        "of the space bar, <b>Fn</b> on the <b>F2</b> key, and <b>F2</b> on <b>Fn+2</b>. The script "
+        "works over the USB cable (wired mode) and needs no third-party Python libraries and no "
+        f"{M('aula-f75-hub')} project."))
 
     story.append(P("Configuration at a glance", h1))
     story.append(table(
@@ -168,41 +173,50 @@ def build():
         ],
         [26 * mm, 12 * mm, 42 * mm, 34 * mm, 56 * mm], mono_cols=(1, 3),
     ))
+    story.append(Spacer(1, 4))
+    story.append(P("Slots are zero-based (0–127); each slot is 4 bytes. The script changes only "
+                   "these three entries — the rest of the keymap is left untouched.", small))
 
     story.append(P("Quick start", h1))
     story.append(code("""
-cd ~/Projekty/aula-f75-polish-config
+git clone https://github.com/darekmeco/aula-f75-polish-config.git
+cd aula-f75-polish-config
 poetry install
 poetry run aula-f75-polish-config --verify
 """))
     story.append(Spacer(1, 4))
-    story.append(P("If the keyboard already matches the configuration you will see "
-                   "<font face='DejaVuMono'>OK — konfiguracja już jest na klawiaturze</font> "
-                   "(configuration already on the keyboard) and exit code 0. If there is drift, run "
-                   "<font face='DejaVuMono'>poetry run aula-f75-polish-config</font> with no flags.", small))
+    story.append(P(
+        "If the keyboard already matches the configuration you will see "
+        f"{M('OK — konfiguracja już jest na klawiaturze')} and exit code 0. If there is drift, "
+        f"run {M('poetry run aula-f75-polish-config')} with no flags.", small))
 
     story.append(P("1. Requirements", h1))
     story.extend(bullets([
+        "<b>Linux</b> — the script uses <font face='DejaVuMono'>hidraw</font> and "
+        "<font face='DejaVuMono'>ioctl</font>, so it does not run on Windows or macOS.",
+        "<b>Python ≥ 3.10</b>.",
         "<b>USB-C cable</b> with the switch on the back of the keyboard set to <b>wired</b> mode. "
-        "The keyboard then enumerates as <font face='DejaVuMono'>258a:010c</font>.",
-        "<b>Linux with a udev rule</b> granting the regular user access to the keyboard's "
-        "<font face='DejaVuMono'>/dev/hidrawN</font> node (feature report "
-        "<font face='DejaVuMono'>0x06</font>).",
-        "<b>Python ≥ 3.10</b> and <b>Poetry</b> (or no install at all: "
-        "<font face='DejaVuMono'>./apply-config.py</font>).",
-        "<b>Zero runtime dependencies</b>: <font face='DejaVuMono'>pyproject.toml</font> declares an "
-        "empty <font face='DejaVuMono'>dependencies</font> list; the HID transport uses the "
-        "standard library <font face='DejaVuMono'>ioctl</font> interface only.",
+        f"The keyboard enumerates as {M('258a:010c')}.",
+        "<b>A udev rule</b> granting the regular user access to the keyboard's "
+        f"{M('/dev/hidrawN')} node (feature report {M('0x06')}), e.g. "
+        f"{M('70-aula-f75.rules')} from {M('aula-f75-hub/udev/')}. Without it the script reports "
+        f"{M('brak dostępu do /dev/hidrawN')} (no access).",
+        "<b>Optionally Poetry ≥ 2.0</b> — only to install the "
+        f"{M('aula-f75-polish-config')} command.",
+        "<b>Zero runtime dependencies</b>: "
+        f"{M('pyproject.toml')} declares an empty {M('dependencies')} list; the HID transport uses "
+        f"the standard library {M('ioctl')} interface only.",
     ]))
 
     story.append(P("2. Installation", h1))
     story.append(code("""
-cd ~/Projekty/aula-f75-polish-config
-poetry install                      # creates a venv and installs the aula-f75-polish-config command
+git clone https://github.com/darekmeco/aula-f75-polish-config.git
+cd aula-f75-polish-config
+poetry install                             # creates the venv and entry point
 poetry run aula-f75-polish-config --verify # check without writing
 """))
     story.append(Spacer(1, 3))
-    story.append(P("Alternative without installation — run directly from the project tree:", small))
+    story.append(P("Alternative without installation and without Poetry — run directly from the project tree:", small))
     story.append(code("""
 ./apply-config.py --verify
 """))
@@ -212,15 +226,19 @@ poetry run aula-f75-polish-config --verify # check without writing
         ["Command", "What it does", "Exit code"],
         [
             ["aula-f75-polish-config", "reads the state, prints differences, and writes only the layers that differ", "0 = OK, 1 = error"],
-            ["aula-f75-polish-config --dry-run", "prints differences but writes nothing", "0"],
-            ["aula-f75-polish-config --verify", "writes nothing; checks whether there is drift from the configuration", "0 = match, 1 = drift"],
-            ["aula-f75-polish-config --restore", "restores the saved factory pages from ~/aula-backup/", "0 / 1"],
+            ["aula-f75-polish-config --dry-run", "prints differences but writes nothing", "0 = OK, 1 = error"],
+            ["aula-f75-polish-config --verify", "writes nothing; checks drift against the configuration", "0 = match, 1 = drift or error"],
+            ["aula-f75-polish-config --restore", "writes the pages from page-original.bin files (section 5)", "0 = OK, 1 = error"],
         ],
-        [46 * mm, 98 * mm, 26 * mm], mono_cols=(0,),
+        [46 * mm, 92 * mm, 32 * mm], mono_cols=(0,),
     ))
     story.append(Spacer(1, 3))
-    story.append(P("Every command may also be prefixed with <font face='DejaVuMono'>poetry run</font>. "
-                   "The script is idempotent: when everything matches it writes nothing.", small))
+    story.append(P(
+        "The <font face='DejaVuMono'>--dry-run</font>, <font face='DejaVuMono'>--verify</font> and "
+        "<font face='DejaVuMono'>--restore</font> flags are mutually exclusive. Every command may be "
+        "prefixed with <font face='DejaVuMono'>poetry run</font>. The script is idempotent: when "
+        "everything matches it writes nothing. Before an operation it waits until all keys are "
+        "released (up to 5 s).", small))
 
     story.append(P("4. Common scenarios", h1))
     story.append(P("<b>After an accidental key change or a factory reset</b> — just run:", body))
@@ -233,28 +251,87 @@ poetry run aula-f75-polish-config
 poetry run aula-f75-polish-config --verify || poetry run aula-f75-polish-config
 """))
     story.append(Spacer(1, 2))
-    story.append(P("<b>Return to the factory state from before the Fn/RAlt swap:</b>", body))
+    story.append(P("<b>Return to the state from before the Fn/RAlt swap</b> — first make sure you have the "
+                   "<font face='DejaVuMono'>page-original.bin</font> files (section 5), then:", body))
     story.append(code("""
 poetry run aula-f75-polish-config --restore
 """))
 
-    story.append(P("5. Write safety", h1))
+    story.append(P("5. Backup and factory-state restore", h1))
+    story.append(P(
+        f"<font face='DejaVuMono'>--restore</font> reads two files: "
+        f"{M('~/aula-backup/keymap-layer0-page-original.bin')} and "
+        f"{M('~/aula-backup/keymap-layer1-page-original.bin')}. Each must be exactly 512 bytes with "
+        f"a valid {M('00 00 5a a5')} trailer. <b>The script does not create these files</b> — if they "
+        f"are missing it stops with {M('brak pliku przywracania')} (missing restore file) and exit "
+        f"code 1; if a file is corrupt it reports {M('nieprawidłowy plik przywracania')} (invalid "
+        "restore file). Both files are validated before any write starts.", body))
+    story.append(P("It is best to save them <b>before running the script for the first time</b>:", body))
+    story.append(code("""
+python3 - <<'PY'
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "src")
+from aula_f75_polish_config.hid import HidTransport
+from aula_f75_polish_config.keymap import read_page
+
+backup = Path.home() / "aula-backup"
+backup.mkdir(exist_ok=True)
+t = HidTransport()
+try:
+    for layer in (0, 1):
+        path = backup / f"keymap-layer{layer}-page-original.bin"
+        if path.exists():
+            print(f"saved already, skipping: {path}")
+            continue
+        path.write_bytes(read_page(t, layer))
+        print(f"saved: {path}")
+finally:
+    t.close()
+PY
+"""))
+    story.append(Spacer(1, 3))
+    story.append(P(
+        "If you already ran the script without that copy, you can recreate the "
+        f"{M('page-original.bin')} files from the <b>oldest</b> {M('before-autofix-*.bin')} backups:", body))
+    story.append(code("""
+cd ~/aula-backup
+for n in 0 1; do
+  cp "$(ls -tr keymap-layer$n-before-autofix-*.bin | head -1)" \\
+     "keymap-layer$n-page-original.bin"
+done
+"""))
+    story.append(Spacer(1, 3))
+    story.append(P(
+        f"A {M('before-autofix')} copy holds the state <b>before</b> the change, so the oldest copy "
+        "matches the state before the first write. Exception: if the first run did not write a given "
+        "layer (there was no drift), no copy was made for it — in that case the only reliable source "
+        "of the original is the dump taken before the first write.", small))
+
+    story.append(P("6. Write safety", h1))
     story.extend(bullets([
-        "The script reads the <b>entire 512-byte page</b> of each layer (0 and 1) and only modifies the bytes of the target slots.",
-        "The write goes over the <b>cable</b> as feature report <font face='DejaVuMono'>0x06</font>, command "
-        "<font face='DejaVuMono'>0x03</font>, sub = layer, payload 512 bytes.",
-        "After every write it performs a <b>full-page read-back</b> and compares byte for byte. On mismatch "
-        "the script automatically restores the previous page content.",
+        "The script reads the <b>entire 512-byte page</b> of each layer (0 and 1) and only modifies "
+        "the bytes of the target slots.",
+        f"The write goes over the <b>cable</b> as feature report {M('0x06')}, command {M('0x03')}, "
+        "sub = layer, payload 512 bytes.",
+        "After every write it performs a <b>full-page read-back</b> and compares byte for byte. On "
+        "mismatch the script automatically restores the previous content (in both write modes every "
+        "layer changed by that operation) and exits with code 1. If the rollback itself fails, it "
+        f"prints {M('NIE UDAŁO SIĘ PRZYWRÓCIĆ')} (rollback failed) and also exits with code 1.",
         "Before writing, a copy of the page is saved to "
-        "<font face='DejaVuMono'>~/aula-backup/keymap-layer{N}-before-autofix-RRRRMMDD-HHMMSS.bin</font>.",
-        "The script refuses to work while a key is held down (it waits until all keys are released) so the "
-        "firmware does not lose a key-release event.",
-        "In <font face='DejaVuMono'>--restore</font> mode the source files are "
-        "<font face='DejaVuMono'>~/aula-backup/keymap-layer0-page-original.bin</font> and "
-        "<font face='DejaVuMono'>keymap-layer1-page-original.bin</font>.",
+        f"{M('~/aula-backup/keymap-layer{N}-before-autofix-YYYYMMDD-HHMMSS.bin')}. Copies are created "
+        "<b>only for layers that are actually written</b> and only in write mode — with "
+        f"{M('--dry-run')}, {M('--verify')} and {M('--restore')} nothing is copied.",
+        "The script waits until all keys are released (up to 5 s) so the firmware does not lose a "
+        "key-release event; after the limit it reports an error.",
+        f"In {M('--restore')} mode the source files are "
+        f"{M('~/aula-backup/keymap-layer0-page-original.bin')} and "
+        f"{M('keymap-layer1-page-original.bin')}; the script does not check whether the keyboard "
+        "matches the target configuration.",
     ]))
 
-    story.append(P("6. How it works (protocol summary)", h1))
+    story.append(P("7. How it works (protocol summary)", h1))
     story.append(P("Over the cable the keyboard accepts 520-byte Feature reports with ID "
                    "<font face='DejaVuMono'>0x06</font>:", body))
     story.append(code("""
@@ -265,59 +342,79 @@ read keymap:  command 0x83, sub = 0|1, payload = 512 B
 write keymap: command 0x03, sub = 0|1, payload = 512 B
 """))
     story.append(Spacer(1, 3))
-    story.append(P("A keymap page holds 128 slots of 4 bytes: <font face='DejaVuMono'>[type, modifiers, 0, HID usage]</font>. "
-                   "Slot 127 is reserved for the trailer <font face='DejaVuMono'>00 00 5a a5</font>. "
-                   "In this configuration: Right Alt is bit <font face='DejaVuMono'>0x40</font> in the modifiers byte, "
-                   "Fn is type <font face='DejaVuMono'>0x0d</font>, and F2 is usage <font face='DejaVuMono'>0x3b</font>.", body))
+    story.append(P(
+        "A keymap page holds 128 slots of 4 bytes: "
+        f"{M('[type, modifiers, 0, HID usage]')}. Slot 127 (bytes 508–511) is reserved for the "
+        f"trailer {M('00 00 5a a5')}. In this configuration: Right Alt is bit {M('0x40')} in the "
+        f"modifiers byte, Fn is type {M('0x0d')}, and F2 is usage {M('0x3b')}.", body))
 
-    story.append(P("7. Limitations and notes", h1))
+    story.append(P("8. Limitations and notes", h1))
     story.extend(bullets([
-        "When <b>F2 acts as Fn</b>: <font face='DejaVuMono'>F2+2</font> = F2, <font face='DejaVuMono'>F2+F3</font> = Alt+Tab. "
-        "<b>Caution: holding F2+Esc for ~5 s is a factory reset</b> (formerly Fn+Esc).",
-        "The old <font face='DejaVuMono'>Fn+2</font> shortcut (Bluetooth slot 2 pairing) is replaced by F2. "
-        "<font face='DejaVuMono'>F2+F2</font> still sends “mail” from the Fn layer (consumer 0x18A).",
-        "The F1–F12 row is sometimes hard-wired in firmware: if after writing, F2 does not behave like Fn, "
-        "the firmware ignores that slot — use <font face='DejaVuMono'>--restore</font>.",
-        "The change lives in the keyboard's flash memory and survives unplugging the cable and rebooting the computer.",
+        "When <b>F2 acts as Fn</b>: <font face='DejaVuMono'>F2+2</font> = F2, "
+        "<font face='DejaVuMono'>F2+F3</font> = Alt+Tab. <b>Caution: holding F2+Esc for ~5 s is a "
+        "factory reset</b> (formerly Fn+Esc).",
+        "The old <font face='DejaVuMono'>Fn+2</font> shortcut (Bluetooth slot 2 pairing) is replaced "
+        "by F2. <font face='DejaVuMono'>F2+F2</font> still sends “mail” from the Fn layer "
+        "(consumer 0x18A).",
+        "The F1–F12 row is sometimes hard-wired in firmware: if after writing, F2 does not behave "
+        f"like Fn, the firmware ignores that slot — use {M('--restore')}.",
+        "The change lives in the keyboard's flash memory and survives unplugging the cable and "
+        "rebooting the computer.",
         "After a factory reset (in the original state: Fn+Esc for 5 s) simply run "
-        "<font face='DejaVuMono'>aula-f75-polish-config</font> again.",
+        f"{M('aula-f75-polish-config')} again.",
     ]))
 
-    story.append(P("8. Troubleshooting", h1))
+    story.append(P("9. Troubleshooting", h1))
     story.append(table(
         ["Symptom / message", "Cause", "What to do"],
         [
-            ["brak dostępu do /dev/hidrawN — potrzebna reguła udev (no access to /dev/hidrawN — udev rule needed)", "the user lacks permission on the hidraw node",
+            ["brak dostępu do /dev/hidrawN — potrzebna reguła udev (no access — udev rule needed)",
+             "the user lacks permission on the hidraw node",
              "install the udev rule for 258a:010c (e.g. 70-aula-f75.rules), reload udev, replug the cable"],
-            ["nie znaleziono konfiguracyjnego interfejsu AULA F75 (258a:010c, feature report 0x06) (configuration interface not found)", "cable not connected, wrong mode, or different model",
+            ["nie znaleziono konfiguracyjnego interfejsu AULA F75 (258a:010c, feature report 0x06)",
+             "cable not connected, wrong mode, or different model",
              "connect the USB-C cable, set the rear switch to wired"],
-            ["DRYF: konfiguracja nie zgadza się z docelową (exit 1) (drift)", "keys were changed or a reset happened",
+            ["DRYF: konfiguracja nie zgadza się z docelową (drift)", "keys were changed or a reset happened",
              "run aula-f75-polish-config with no flags"],
-            ["wygląda na to, że jakiś klawisz jest wciśnięty (a key appears to be held)", "held key or auto-repeat",
-             "release all keys and retry"],
-            ["warstwa N: odczyt zwrotny różni się na bajtach … (read-back mismatch)", "firmware did not accept the whole write",
+            ["wygląda na to, że jakiś klawisz jest wciśnięty (a key appears to be held)",
+             "held key or auto-repeat", "release all keys and retry"],
+            ["warstwa N: odczyt zwrotny różni się na bajtach … (read-back mismatch)",
+             "firmware did not accept the whole write",
              "the script restores the previous state itself; check the --verify result"],
-            ["the key right of the space bar does not act as Right Alt", "different state after a reset or manual change",
+            ["brak pliku przywracania (missing restore file)",
+             "~/aula-backup/keymap-layer*-page-original.bin is missing",
+             "create the files as described in section 5"],
+            ["nieprawidłowy plik przywracania (invalid restore file)",
+             "file is not 512 bytes or has a bad 00 00 5a a5 trailer",
+             "recreate it from a valid backup (section 5)"],
+            ["BŁĄD: nie można utworzyć katalogu kopii … / nie można zapisać kopii …",
+             "no space or permissions for ~/aula-backup",
+             "fix permissions/space and retry; nothing was written"],
+            ["the key right of the space bar does not act as Right Alt",
+             "different state after a reset or manual change",
              "run aula-f75-polish-config, then --verify"],
         ],
         [58 * mm, 42 * mm, 70 * mm],
     ))
 
-    story.append(P("9. Project files and structure", h1))
+    story.append(P("10. Project files and structure", h1))
     story.append(code("""
-~/Projekty/aula-f75-polish-config/
-├── pyproject.toml                     # Poetry 2.x, dependencies = [], entry point aula-f75-polish-config
+aula-f75-polish-config/
+├── pyproject.toml                     # Poetry 2.x, dependencies = [], entry point
+├── poetry.lock
 ├── apply-config.py                    # wrapper: runs the package from src/ without installing
-├── README.md
+├── README.md                          # Polish README
 ├── README.en.md                       # English README
 ├── LICENSE                            # BSD 3-Clause
 ├── docs/
 │   ├── build-manual.py                # PDF generator (PL)
 │   ├── build-manual-en.py             # PDF generator (EN)
-│   ├── aula-f75-polish-config.md             # PL manual (Markdown)
-│   ├── aula-f75-polish-config.en.md          # this document (Markdown)
+│   ├── aula-f75-polish-config.md             # Polish manual (Markdown)
+│   ├── aula-f75-polish-config.en.md          # this document (EN, Markdown)
 │   ├── aula-f75-polish-config.pdf            # Polish manual (PDF)
-│   └── aula-f75-polish-config.en.pdf         # this document (PDF)
+│   └── aula-f75-polish-config.en.pdf         # English manual (PDF)
+├── tests/
+│   └── test_cli.py                    # unit tests (unittest, no hardware)
 └── src/aula_f75_polish_config/
     ├── __init__.py
     ├── hid.py                         # 258a:010c discovery, ioctl feature reports, KeyGuard
@@ -325,9 +422,15 @@ write keymap: command 0x03, sub = 0|1, payload = 512 B
     └── cli.py                         # apply / --dry-run / --verify / --restore
 """))
     story.append(Spacer(1, 3))
-    story.append(P("Auxiliary data outside the project: <font face='DejaVuMono'>~/aula-backup/</font> — "
-                   "page files used by <font face='DejaVuMono'>--restore</font> and "
-                   "<font face='DejaVuMono'>before-autofix-*.bin</font> copies.", small))
+    story.append(P(
+        f"The tests need neither the keyboard nor access to {M('hidraw')}: "
+        f"{M('python3 -m unittest discover -s tests')}.", small))
+    story.append(P(
+        f"Auxiliary data outside the project: {M('~/aula-backup/')} — page files used by "
+        f"{M('--restore')} and {M('before-autofix-*.bin')} copies. The script does not create the "
+        f"{M('page-original.bin')} files (see section 5).", small))
+    story.append(Spacer(1, 2))
+    story.append(P("The CLI prints its messages in Polish in both language versions.", small))
 
     story.append(P("Appendix: sample output", h1))
     story.append(code("""
@@ -338,6 +441,7 @@ warstwa 0: klawisz po prawej spacji [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 """))
     story.append(Spacer(1, 3))
+    story.append(P("Example write on drift:", small))
     story.append(code("""
 $ poetry run aula-f75-polish-config
 klawiatura: /dev/hidraw4 (wired)
@@ -361,7 +465,7 @@ warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
                   id="main", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate(id="page", frames=[frame], onPage=on_page)])
     doc.build(story)
-    print("saved:", OUT)
+    print("zapisano:", OUT)
 
 
 if __name__ == "__main__":

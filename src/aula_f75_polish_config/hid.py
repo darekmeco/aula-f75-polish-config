@@ -165,15 +165,27 @@ class HidTransport:
             raise HidError(
                 f"brak dostępu do {self.path} — potrzebna reguła udev z dostępem do 258a:010c"
             ) from None
-        self._guard = KeyGuard(self.path)
+        except OSError as e:
+            raise HidError(f"nie można otworzyć {self.path}: {e.strerror or e}") from None
+        try:
+            self._guard = KeyGuard(self.path)
+        except Exception:
+            os.close(self._fd)
+            raise
 
     def set_feature(self, report: bytes) -> None:
-        fcntl.ioctl(self._fd, _hidioc(6, len(report)), bytearray(report))
+        try:
+            fcntl.ioctl(self._fd, _hidioc(6, len(report)), bytearray(report))
+        except OSError as e:
+            raise HidError(f"zapis feature reportu nie powiódł się: {e.strerror or e}") from None
 
     def get_feature(self) -> bytes:
         buf = bytearray(REPORT_LEN)
         buf[0] = REPORT_ID
-        n = fcntl.ioctl(self._fd, _hidioc(7, REPORT_LEN), buf, True)
+        try:
+            n = fcntl.ioctl(self._fd, _hidioc(7, REPORT_LEN), buf, True)
+        except OSError as e:
+            raise HidError(f"odczyt feature reportu nie powiódł się: {e.strerror or e}") from None
         if n and 0 < n < REPORT_LEN:
             return bytes(buf[:n])
         return bytes(buf)

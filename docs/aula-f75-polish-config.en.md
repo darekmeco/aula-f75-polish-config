@@ -2,8 +2,10 @@
 
 `aula-f75-polish-config 0.1.0` · USB HID (`258a:010c`) · 18 December 2026
 
+[Polski](aula-f75-polish-config.md) · [English](aula-f75-polish-config.en.md)
+
 This document describes a small, self-contained tool — **aula-f75-polish-config** — that
-restores my key layout on the AULA F75 keyboard: **Right Alt** on the key to the
+sets my key layout on the AULA F75 keyboard: **Right Alt** on the key to the
 right of the space bar, **Fn** on the **F2** key, and **F2** on **Fn+2**. The
 script works over the USB cable (wired mode) and needs no third-party Python
 libraries and no `aula-f75-hub` project.
@@ -16,26 +18,43 @@ libraries and no `aula-f75-hub` project.
 | 0 (base) | 18 | F2 | `0d 00 00 00` | Fn |
 | 1 (Fn) | 13 | 2 (on the Fn layer) | `00 00 00 3b` | F2 |
 
+Slots are zero-based (0–127); each slot is 4 bytes. The script changes only
+these three entries — the rest of the keymap is left untouched.
+
 ## Quick start
 
 ```bash
-cd ~/Projekty/aula-f75-polish-config
+git clone https://github.com/darekmeco/aula-f75-polish-config.git
+cd aula-f75-polish-config
 poetry install
 poetry run aula-f75-polish-config --verify
 ```
 
-If the keyboard already matches the configuration you will see
-`OK — konfiguracja już jest na klawiaturze` (configuration already on the
-keyboard) and exit code 0. If there is drift, run
-`poetry run aula-f75-polish-config` with no flags.
+If the keyboard already matches the configuration you will see:
+
+```text
+klawiatura: /dev/hidraw4 (wired)
+OK — konfiguracja już jest na klawiaturze:
+warstwa 0: klawisz po prawej spacji [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
+warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
+```
+
+The exit code is 0. If there is drift, run `poetry run aula-f75-polish-config`
+with no flags.
 
 ## 1. Requirements
 
+- **Linux** — the script uses `hidraw` and `ioctl`, so it does not run on
+  Windows or macOS.
+- **Python ≥ 3.10**.
 - **USB-C cable** with the switch on the back of the keyboard set to **wired**
   mode. The keyboard enumerates as `258a:010c`.
-- **Linux with a udev rule** granting the regular user access to the keyboard's
-  `/dev/hidrawN` node (feature report `0x06`).
-- **Python ≥ 3.10** and **Poetry** (or no install at all: `./apply-config.py`).
+- **A udev rule** granting the regular user access to the keyboard's
+  `/dev/hidrawN` node (feature report `0x06`), e.g. `70-aula-f75.rules` from
+  `aula-f75-hub/udev/`. Without it the script reports
+  `brak dostępu do /dev/hidrawN` (no access).
+- Optionally **Poetry ≥ 2.0** — only to install the `aula-f75-polish-config`
+  command.
 - **Zero runtime dependencies**: `pyproject.toml` declares an empty
   `dependencies` list; the HID transport uses the standard library `ioctl`
   interface only.
@@ -43,12 +62,14 @@ keyboard) and exit code 0. If there is drift, run
 ## 2. Installation
 
 ```bash
-cd ~/Projekty/aula-f75-polish-config
-poetry install                      # creates a venv and installs the aula-f75-polish-config command
+git clone https://github.com/darekmeco/aula-f75-polish-config.git
+cd aula-f75-polish-config
+poetry install                            # creates the venv and entry point
 poetry run aula-f75-polish-config --verify # check without writing
 ```
 
-Alternative without installation — run directly from the project tree:
+Alternative without installation and without Poetry — run directly from the
+project tree:
 
 ```bash
 ./apply-config.py --verify
@@ -59,12 +80,15 @@ Alternative without installation — run directly from the project tree:
 | Command | What it does | Exit code |
 |---|---|---|
 | `aula-f75-polish-config` | reads the state, prints differences, and writes only the layers that differ | 0 = OK, 1 = error |
-| `aula-f75-polish-config --dry-run` | prints differences but writes nothing | 0 |
-| `aula-f75-polish-config --verify` | writes nothing; checks whether there is drift from the configuration | 0 = match, 1 = drift |
-| `aula-f75-polish-config --restore` | restores the saved factory pages from `~/aula-backup/` | 0 / 1 |
+| `aula-f75-polish-config --dry-run` | prints differences but writes nothing | 0 = OK, 1 = error |
+| `aula-f75-polish-config --verify` | writes nothing; checks whether there is drift from the configuration | 0 = match, 1 = drift or error |
+| `aula-f75-polish-config --restore` | writes the pages from `page-original.bin` files (see section 5) | 0 = OK, 1 = error |
 
-Every command may also be prefixed with `poetry run`. The script is idempotent:
-when everything matches it writes nothing.
+`--dry-run`, `--verify` and `--restore` are mutually exclusive. Every command
+may also be prefixed with `poetry run`. The script is idempotent: when
+everything matches it writes nothing. Before an operation it waits until all
+keys are released (up to 5 s) so the firmware does not lose a key-release
+event.
 
 ## 4. Common scenarios
 
@@ -80,29 +104,95 @@ poetry run aula-f75-polish-config
 poetry run aula-f75-polish-config --verify || poetry run aula-f75-polish-config
 ```
 
-**Return to the factory state from before the Fn/RAlt swap:**
+**Return to the state from before the Fn/RAlt swap** — first make sure you have
+the `page-original.bin` files (section 5), then:
 
 ```bash
 poetry run aula-f75-polish-config --restore
 ```
 
-## 5. Write safety
+## 5. Backup and factory-state restore
+
+`--restore` reads two files:
+
+```text
+~/aula-backup/keymap-layer0-page-original.bin
+~/aula-backup/keymap-layer1-page-original.bin
+```
+
+Each must be exactly 512 bytes with a valid `00 00 5a a5` trailer. **The script
+does not create these files** — if they are missing it stops with
+`brak pliku przywracania` (missing restore file) and exit code 1; if a file is
+corrupt it reports `nieprawidłowy plik przywracania` (invalid restore file).
+Both files are validated before any write starts.
+
+It is best to save them **before running the script for the first time**:
+
+```bash
+python3 - <<'PY'
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "src")
+from aula_f75_polish_config.hid import HidTransport
+from aula_f75_polish_config.keymap import read_page
+
+backup = Path.home() / "aula-backup"
+backup.mkdir(exist_ok=True)
+t = HidTransport()
+try:
+    for layer in (0, 1):
+        path = backup / f"keymap-layer{layer}-page-original.bin"
+        if path.exists():
+            print(f"saved already, skipping: {path}")
+            continue
+        path.write_bytes(read_page(t, layer))
+        print(f"saved: {path}")
+finally:
+    t.close()
+PY
+```
+
+If you already ran the script without that copy, you can recreate the
+`page-original.bin` files from the **oldest** `before-autofix-*.bin` backups:
+
+```bash
+cd ~/aula-backup
+for n in 0 1; do
+  cp "$(ls -tr keymap-layer$n-before-autofix-*.bin | head -1)" \
+     "keymap-layer$n-page-original.bin"
+done
+```
+
+A `before-autofix` copy holds the state **before** the change, so the oldest
+copy matches the state before the first write. Exception: if the first run did
+not write a given layer (there was no drift), no copy was made for it — in that
+case the only reliable source of the original is the dump taken before the
+first write.
+
+## 6. Write safety
 
 - The script reads the **entire 512-byte page** of each layer (0 and 1) and only
   modifies the bytes of the target slots.
 - The write goes over the **cable** as feature report `0x06`, command `0x03`,
   sub = layer, payload 512 bytes.
 - After every write it performs a **full-page read-back** and compares byte for
-  byte. On mismatch the script automatically restores the previous page content.
+  byte. On mismatch the script automatically restores the previous content (in
+  both write modes it restores every layer changed by that operation) and exits
+  with code 1. If the rollback itself fails, it prints
+  `NIE UDAŁO SIĘ PRZYWRÓCIĆ` (rollback failed) and also exits with code 1.
 - Before writing, a copy of the page is saved to
-  `~/aula-backup/keymap-layer{N}-before-autofix-RRRRMMDD-HHMMSS.bin`.
-- The script refuses to work while a key is held down (it waits until all keys
-  are released) so the firmware does not lose a key-release event.
+  `~/aula-backup/keymap-layer{N}-before-autofix-YYYYMMDD-HHMMSS.bin`. Copies
+  are created **only for layers that are actually written** and only in write
+  mode — with `--dry-run`, `--verify` and `--restore` nothing is copied.
+- The script waits until all keys are released (up to 5 s) so the firmware does
+  not lose a key-release event; after the limit it reports an error.
 - In `--restore` mode the source files are
   `~/aula-backup/keymap-layer0-page-original.bin` and
-  `keymap-layer1-page-original.bin`.
+  `keymap-layer1-page-original.bin`; the script does not check whether the
+  keyboard matches the target configuration.
 
-## 6. How it works (protocol summary)
+## 7. How it works (protocol summary)
 
 Over the cable the keyboard accepts 520-byte Feature reports with ID `0x06`:
 
@@ -115,11 +205,11 @@ write keymap: command 0x03, sub = 0|1, payload = 512 B
 ```
 
 A keymap page holds 128 slots of 4 bytes: `[type, modifiers, 0, HID usage]`.
-Slot 127 is reserved for the trailer `00 00 5a a5`. In this configuration:
-Right Alt is bit `0x40` in the modifiers byte, Fn is type `0x0d`, and F2 is
-usage `0x3b`.
+Slot 127 (bytes 508–511) is reserved for the trailer `00 00 5a a5`. In this
+configuration: Right Alt is bit `0x40` in the modifiers byte, Fn is type `0x0d`,
+and F2 is usage `0x3b`.
 
-## 7. Limitations and notes
+## 8. Limitations and notes
 
 - When **F2 acts as Fn**: `F2+2` = F2, `F2+F3` = Alt+Tab.
   **Caution: holding F2+Esc for ~5 s is a factory reset** (formerly Fn+Esc).
@@ -132,33 +222,39 @@ usage `0x3b`.
 - After a factory reset (in the original state: Fn+Esc for 5 s) simply run
   `aula-f75-polish-config` again.
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom / message | Cause | What to do |
 |---|---|---|
-| `brak dostępu do /dev/hidrawN — potrzebna reguła udev` (no access to /dev/hidrawN — udev rule needed) | the user lacks permission on the hidraw node | install the udev rule for `258a:010c` (e.g. `70-aula-f75.rules`), reload udev, replug the cable |
+| `brak dostępu do /dev/hidrawN — potrzebna reguła udev` (no access — udev rule needed) | the user lacks permission on the hidraw node | install the udev rule for `258a:010c` (e.g. `70-aula-f75.rules`), reload udev, replug the cable |
 | `nie znaleziono konfiguracyjnego interfejsu AULA F75 (258a:010c, feature report 0x06)` (configuration interface not found) | cable not connected, wrong mode, or different model | connect the USB-C cable, set the rear switch to wired |
-| `DRYF: konfiguracja nie zgadza się z docelową (exit 1)` (drift) | keys were changed or a reset happened | run `aula-f75-polish-config` with no flags |
+| `DRYF: konfiguracja nie zgadza się z docelową` (drift) | keys were changed or a reset happened | run `aula-f75-polish-config` with no flags |
 | `wygląda na to, że jakiś klawisz jest wciśnięty` (a key appears to be held) | held key or auto-repeat | release all keys and retry |
 | `warstwa N: odczyt zwrotny różni się na bajtach …` (read-back mismatch) | firmware did not accept the whole write | the script restores the previous state itself; check the `--verify` result |
+| `brak pliku przywracania` (missing restore file) | `~/aula-backup/keymap-layer*-page-original.bin` is missing | create the files as described in section 5 |
+| `nieprawidłowy plik przywracania` (invalid restore file) | file is not 512 bytes or has a bad `00 00 5a a5` trailer | recreate it from a valid backup (section 5) |
+| `BŁĄD: nie można utworzyć katalogu kopii …` / `nie można zapisać kopii …` (cannot create backup directory / write backup) | no space or permissions for `~/aula-backup` | fix permissions/space and retry; nothing was written |
 | the key right of the space bar does not act as Right Alt | different state after a reset or manual change | run `aula-f75-polish-config`, then `--verify` |
 
-## 9. Project files and structure
+## 10. Project files and structure
 
 ```text
-~/Projekty/aula-f75-polish-config/
+aula-f75-polish-config/
 ├── pyproject.toml                     # Poetry 2.x, dependencies = [], entry point aula-f75-polish-config
+├── poetry.lock
 ├── apply-config.py                    # wrapper: runs the package from src/ without installing
-├── README.md
+├── README.md                          # Polish README
 ├── README.en.md                       # English README
 ├── LICENSE                            # BSD 3-Clause
 ├── docs/
 │   ├── build-manual.py                # PDF generator (PL)
 │   ├── build-manual-en.py             # PDF generator (EN)
-│   ├── aula-f75-polish-config.md             # this document (PL, Markdown)
-│   ├── aula-f75-polish-config.en.md          # English version (Markdown)
+│   ├── aula-f75-polish-config.md             # Polish manual (Markdown)
+│   ├── aula-f75-polish-config.en.md          # this document (EN, Markdown)
 │   ├── aula-f75-polish-config.pdf            # Polish manual (PDF)
 │   └── aula-f75-polish-config.en.pdf         # English manual (PDF)
+├── tests/
+│   └── test_cli.py                    # unit tests (unittest, no hardware)
 └── src/aula_f75_polish_config/
     ├── __init__.py
     ├── hid.py                         # 258a:010c discovery, ioctl feature reports, KeyGuard
@@ -166,10 +262,21 @@ usage `0x3b`.
     └── cli.py                         # apply / --dry-run / --verify / --restore
 ```
 
+The tests need neither the keyboard nor access to `hidraw`:
+
+```bash
+python3 -m unittest discover -s tests
+```
+
 Auxiliary data outside the project: `~/aula-backup/` — page files used by
-`--restore` and `before-autofix-*.bin` copies.
+`--restore` and `before-autofix-*.bin` copies. The script does not create the
+`page-original.bin` files (see section 5).
+
+The CLI prints its messages in Polish in both language versions.
 
 ## Appendix: sample output
+
+State matching the configuration:
 
 ```text
 $ poetry run aula-f75-polish-config --verify
@@ -178,6 +285,8 @@ OK — konfiguracja już jest na klawiaturze:
 warstwa 0: klawisz po prawej spacji [53] = 00 40 00 00, F2 [18] = 0d 00 00 00
 warstwa 1: 2 (na warstwie Fn) [13] = 00 00 00 3b
 ```
+
+Example write on drift:
 
 ```text
 $ poetry run aula-f75-polish-config
