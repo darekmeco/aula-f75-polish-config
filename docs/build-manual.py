@@ -401,6 +401,7 @@ aula-f75-polish-config/
 ├── apply-config.py                    # wrapper: uruchamia pakiet z src/ bez instalacji
 ├── README.md                          # README (PL)
 ├── README.en.md                       # English README
+├── THIRD-PARTY-LICENSES.md            # licencja MIT kodu z aula-f75-hub
 ├── LICENSE                            # BSD 3-Clause
 ├── docs/
 │   ├── build-manual.py                # generator PDF (PL)
@@ -410,12 +411,16 @@ aula-f75-polish-config/
 │   ├── aula-f75-polish-config.pdf            # dokumentacja PL (PDF)
 │   └── aula-f75-polish-config.en.pdf         # dokumentacja EN (PDF)
 ├── tests/
-│   └── test_cli.py                    # testy jednostkowe (unittest, bez sprzętu)
+│   ├── test_cli.py                    # testy keymapy i CLI (unittest, bez sprzętu)
+│   └── test_lighting.py               # testy palet i motywów (unittest, bez sprzętu)
 └── src/aula_f75_polish_config/
     ├── __init__.py
     ├── hid.py                         # wykrywanie 258a:010c, ioctl feature reports, KeyGuard
     ├── keymap.py                      # strona 512 B: odczyt 0x83, zapis 0x03, WANTED, dryf
-    └── cli.py                         # apply / --dry-run / --verify / --restore
+    ├── layout.py                      # geometria 126 klawiszy (z aula-f75-hub)
+    ├── presets.py                     # 23 motywy per-key (z aula-f75-hub)
+    ├── lighting.py                    # palety 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+    └── cli.py                         # keymapa + palette/preset(s)
 """))
     story.append(Spacer(1, 3))
     story.append(P(
@@ -425,6 +430,37 @@ aula-f75-polish-config/
         f"Dane pomocnicze poza projektem: {M('~/aula-backup/')} — pliki stron używane przez "
         f"{M('--restore')} oraz kopie {M('before-autofix-*.bin')}. Skrypt nie tworzy plików "
         f"{M('page-original.bin')} (patrz sekcja 5).", small))
+
+    story.append(P("11. Palety efektów i motywy per-key", h1))
+    story.append(P("Skrypt obsługuje też oświetlenie (tylko po kablu, zero zależności):", body))
+    story.append(code("""
+aula-f75-polish-config palette                    # wszystkie 23 palety efektów
+aula-f75-polish-config palette static             # jedna paleta (nazwa lub 0-22)
+aula-f75-polish-config palette static red ff6000  # ustaw kolor (nazwa/0-6, RRGGBB)
+aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich palet
+aula-f75-polish-config palette static --reset     # fabryczne kolory jednej palety
+aula-f75-polish-config presets                    # lista 23 motywów per-key
+aula-f75-polish-config preset synthwave           # zastosuj motyw
+"""))
+    story.append(Spacer(1, 3))
+    story.extend(bullets([
+        f"<b>Palety efektów</b> ({M('0x8A')} odczyt / {M('0x0A')} zapis): 23 palety (indeks = numer "
+        "efektu, 0–22) po 7 kolorów RGB. Fabryczne: red, green, blue, yellow, purple, cyan, white; "
+        f"zmienione pokazywane jako {M('nazwa=#rrggbb')}. Zapis wysyła 512-bajtową stronę z nowymi "
+        "490 bajtami palet i zachowanym ogonem (w tym 5a a5 na 506), weryfikuje odczytem zwrotnym, "
+        f"potem ponownie wysyła niezmieniony blok LED ({M('0x04')}), też weryfikowany. "
+        f"{M('--reset')} przywraca fabryczne kolory wszystkich palet albo jednej wskazanej.",
+        f"<b>Motywy per-key</b> ({M('0x86')} odczyt / {M('0x06')} zapis): 23 gradientowe motywy z "
+        f"{M('aula-f75-hub')} (np. synthwave, cyberpunk, dracula, matrix, ocean, fire, galaxy, nord, "
+        "catppuccin, gruvbox, royal) liczone z geometrii 126 klawiszy (80 z podświetleniem). "
+        "Zastosowanie motywu ustawia efekt custom (32) w bloku LED (0x84/0x04, zmieniany tylko bajt "
+        "10) i zapisuje 378-bajtową tabelę R×126, G×126, B×126, z odczytem zwrotnym. "
+        f"{M('presets')} (lub {M('preset')} bez nazwy) tylko listuje motywy i nie wymaga klawiatury.",
+        "Zmiany świateł nie tworzą kopii w ~/aula-backup/; przy błędzie odczytu zwrotnego skrypt "
+        "kończy się kodem 1.",
+        f"Źródło kodu palet, motywów i geometrii: {M('aula-f75-hub')} (MIT, © 2026 Baki Akyol) — "
+        f"patrz {M('THIRD-PARTY-LICENSES.md')}.",
+    ]))
 
     story.append(P("Dodatek: przykładowe wyjście", h1))
     story.append(code("""

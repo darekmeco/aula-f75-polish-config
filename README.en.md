@@ -75,6 +75,36 @@ The script is idempotent: when everything matches, it writes nothing. Before
 each operation it waits until all keys are released (up to 5 s) so the firmware
 does not lose a key-release event.
 
+## Palettes and themes
+
+The script also handles lighting (wired only, no dependencies):
+
+```bash
+aula-f75-polish-config palette                    # all 23 effect palettes
+aula-f75-polish-config palette static             # one palette (name or 0-22)
+aula-f75-polish-config palette static red ff6000  # set a color (name/0-6, RRGGBB)
+aula-f75-polish-config palette --reset            # factory colors for all palettes
+aula-f75-polish-config palette static --reset     # factory colors for one palette
+aula-f75-polish-config presets                    # list the 23 per-key themes
+aula-f75-polish-config preset synthwave           # apply a theme
+```
+
+- **Effect palettes**: 23 palettes (index = effect number, 0–22) of 7 RGB colors
+  each. A changed color is shown as `name=#rrggbb`. Write: `0x0A` (only the 490
+  palette bytes; the page tail is kept) and a re-send of the unchanged LED block
+  `0x04`, both verified by read-back.
+- **Per-key themes**: 23 gradient themes (e.g. `synthwave`, `cyberpunk`,
+  `dracula`, `matrix`, `ocean`, `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`)
+  built from the AULA F75 key geometry. Applying one sets the `custom` effect (32)
+  in the LED block (`0x04`) and writes the 378-byte per-key color table (`0x06`),
+  with read-back verification.
+- Lighting changes do not create `~/aula-backup/` copies; palettes can always be
+  restored to factory colors with `palette --reset`.
+- Palette color names: `red, green, blue, yellow, purple, cyan, white` or `0–6`;
+  a color value is `RRGGBB` or `#RRGGBB`.
+- Source of the palette, theme and geometry code: `aula-f75-hub` (MIT) — see
+  [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
 ## Write safety
 
 - Reads and writes cover the **whole 512-byte page** of a layer; only the bytes
@@ -172,12 +202,17 @@ poetry.lock
 apply-config.py                          # wrapper: runs the package from src/ without installing
 README.md                                # Polish README
 README.en.md                             # this file (English)
+THIRD-PARTY-LICENSES.md                  # MIT license of code from aula-f75-hub
 docs/                                    # PL/EN manual (Markdown + PDF) and generators
 src/aula_f75_polish_config/__init__.py
 src/aula_f75_polish_config/hid.py        # hidraw discovery, ioctl feature reports, KeyGuard
 src/aula_f75_polish_config/keymap.py     # 512-byte page: read 0x83 / write 0x03, WANTED, drift
-src/aula_f75_polish_config/cli.py        # modes: apply / --dry-run / --verify / --restore
-tests/test_cli.py                        # unit tests (unittest, no hardware)
+src/aula_f75_polish_config/layout.py     # 126-key layout geometry (from aula-f75-hub)
+src/aula_f75_polish_config/presets.py    # 23 per-key themes (from aula-f75-hub)
+src/aula_f75_polish_config/lighting.py   # palettes 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+src/aula_f75_polish_config/cli.py        # keymap + palette/preset(s) subcommands
+tests/test_cli.py                        # keymap and CLI unit tests (unittest, no hardware)
+tests/test_lighting.py                   # palette and theme unit tests (unittest, no hardware)
 ```
 
 ## Tests
@@ -215,4 +250,6 @@ The CLI prints its messages in Polish in both README versions.
 
 ## License
 
-BSD 3-Clause — see the [LICENSE](LICENSE) file for details.
+BSD 3-Clause — see the [LICENSE](LICENSE) file for details. Code ported from
+`aula-f75-hub` is MIT-licensed — see
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).

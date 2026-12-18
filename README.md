@@ -75,6 +75,35 @@ Skrypt jest idempotentny: gdy wszystko się zgadza, nic nie zapisuje. Przed
 każdą operacją czeka, aż wszystkie klawisze będą puszczone (maks. 5 s), żeby
 firmware nie zgubił zdarzenia key-release.
 
+## Palety i motywy
+
+Skrypt obsługuje też oświetlenie (tylko po kablu, bez zależności):
+
+```bash
+aula-f75-polish-config palette                    # wszystkie 23 palety efektów
+aula-f75-polish-config palette static             # jedna paleta (nazwa lub 0-22)
+aula-f75-polish-config palette static red ff6000  # ustaw kolor (nazwa/0-6, RRGGBB)
+aula-f75-polish-config palette --reset            # fabryczne kolory wszystkich palet
+aula-f75-polish-config palette static --reset     # fabryczne kolory jednej palety
+aula-f75-polish-config presets                    # lista 23 motywów per-key
+aula-f75-polish-config preset synthwave           # zastosuj motyw
+```
+
+- **Palety efektów**: 23 palety (numer = numer efektu, 0–22) po 7 kolorów RGB.
+  Zmieniony kolor jest pokazywany jako `nazwa=#rrggbb`. Zapis: `0x0A` (tylko
+  490 B palet, ogon strony bez zmian) i ponowny zapis bloku LED `0x04`, oba
+  weryfikowane odczytem zwrotnym.
+- **Motywy per-key**: 23 gradientowe motywy (np. `synthwave`, `cyberpunk`,
+  `dracula`, `matrix`, `ocean`, `fire`, `galaxy`, `nord`, `catppuccin`, `gruvbox`)
+  z geometrii klawiszy AULA F75. Zapis ustawia efekt `custom` (32) w bloku LED
+  (`0x04`) i wysyła tabelę kolorów klawiszy `0x06` (378 B), z odczytem zwrotnym.
+- Zmiany świateł nie tworzą kopii w `~/aula-backup/`; palety można przywrócić
+  do fabrycznych przez `palette --reset`.
+- Kolory palet: `red, green, blue, yellow, purple, cyan, white` lub `0–6`;
+  kolor można podać jako `RRGGBB` lub `#RRGGBB`.
+- Źródło kodu palet, motywów i geometrii: `aula-f75-hub` (MIT) — szczegóły w
+  [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
 ## Bezpieczeństwo zapisu
 
 - Odczyt i zapis dotyczą **całej 512-bajtowej strony** danej warstwy; zmieniane
@@ -171,12 +200,17 @@ poetry.lock
 apply-config.py                          # wrapper: uruchamia pakiet z src/ bez instalacji
 README.md                                # ten plik (PL)
 README.en.md                             # wersja angielska
+THIRD-PARTY-LICENSES.md                  # licencja MIT kodu z aula-f75-hub
 docs/                                    # instrukcja PL/EN (Markdown + PDF) i generatory
 src/aula_f75_polish_config/__init__.py
 src/aula_f75_polish_config/hid.py        # wykrywanie hidraw, ioctl feature reports, KeyGuard
 src/aula_f75_polish_config/keymap.py     # strona 512 B: odczyt 0x83 / zapis 0x03, WANTED, dryf
-src/aula_f75_polish_config/cli.py        # tryby: apply / --dry-run / --verify / --restore
-tests/test_cli.py                        # testy jednostkowe (unittest, bez sprzętu)
+src/aula_f75_polish_config/layout.py     # geometria 126 klawiszy (z aula-f75-hub)
+src/aula_f75_polish_config/presets.py    # 23 motywy per-key (z aula-f75-hub)
+src/aula_f75_polish_config/lighting.py   # palety 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+src/aula_f75_polish_config/cli.py        # keymapa + podkomendy palette/preset(s)
+tests/test_cli.py                        # testy keymapy i CLI (unittest, bez sprzętu)
+tests/test_lighting.py                   # testy palet i motywów (unittest, bez sprzętu)
 ```
 
 ## Testy
@@ -212,4 +246,6 @@ python3 -m unittest discover -s tests
 
 ## Licencja
 
-BSD 3-Clause — szczegóły w pliku [LICENSE](LICENSE).
+BSD 3-Clause — szczegóły w pliku [LICENSE](LICENSE). Kod przeportowany z
+`aula-f75-hub` jest na licencji MIT — patrz
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).

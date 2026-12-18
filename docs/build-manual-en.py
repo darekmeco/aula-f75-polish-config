@@ -409,6 +409,7 @@ aula-f75-polish-config/
 ├── apply-config.py                    # wrapper: runs the package from src/ without installing
 ├── README.md                          # Polish README
 ├── README.en.md                       # English README
+├── THIRD-PARTY-LICENSES.md            # MIT license of code from aula-f75-hub
 ├── LICENSE                            # BSD 3-Clause
 ├── docs/
 │   ├── build-manual.py                # PDF generator (PL)
@@ -418,12 +419,16 @@ aula-f75-polish-config/
 │   ├── aula-f75-polish-config.pdf            # Polish manual (PDF)
 │   └── aula-f75-polish-config.en.pdf         # English manual (PDF)
 ├── tests/
-│   └── test_cli.py                    # unit tests (unittest, no hardware)
+│   ├── test_cli.py                    # keymap and CLI unit tests (unittest, no hardware)
+│   └── test_lighting.py               # palette and theme unit tests (unittest, no hardware)
 └── src/aula_f75_polish_config/
     ├── __init__.py
     ├── hid.py                         # 258a:010c discovery, ioctl feature reports, KeyGuard
     ├── keymap.py                      # 512-byte page: read 0x83, write 0x03, WANTED, drift
-    └── cli.py                         # apply / --dry-run / --verify / --restore
+    ├── layout.py                      # 126-key layout geometry (from aula-f75-hub)
+    ├── presets.py                     # 23 per-key themes (from aula-f75-hub)
+    ├── lighting.py                    # palettes 0x8A/0x0A, LED 0x84/0x04, per-key 0x86/0x06
+    └── cli.py                         # keymap + palette/preset(s)
 """))
     story.append(Spacer(1, 3))
     story.append(P(
@@ -435,6 +440,37 @@ aula-f75-polish-config/
         f"{M('page-original.bin')} files (see section 5).", small))
     story.append(Spacer(1, 2))
     story.append(P("The CLI prints its messages in Polish in both language versions.", small))
+
+    story.append(P("11. Effect palettes and per-key themes", h1))
+    story.append(P("The script also handles lighting (wired only, no dependencies):", body))
+    story.append(code("""
+aula-f75-polish-config palette                    # all 23 effect palettes
+aula-f75-polish-config palette static             # one palette (name or 0-22)
+aula-f75-polish-config palette static red ff6000  # set a color (name/0-6, RRGGBB)
+aula-f75-polish-config palette --reset            # factory colors for all palettes
+aula-f75-polish-config palette static --reset     # factory colors for one palette
+aula-f75-polish-config presets                    # list the 23 per-key themes
+aula-f75-polish-config preset synthwave           # apply a theme
+"""))
+    story.append(Spacer(1, 3))
+    story.extend(bullets([
+        f"<b>Effect palettes</b> ({M('0x8A')} read / {M('0x0A')} write): 23 palettes (index = "
+        "effect number, 0–22) of 7 RGB colors each. Factory colors: red, green, blue, yellow, "
+        f"purple, cyan, white; changed ones are shown as {M('name=#rrggbb')}. A write sends the "
+        "512-byte page with the new 490 palette bytes and the preserved tail (including 5a a5 at "
+        "506), verifies it by read-back, then re-sends the unchanged LED block (0x04), also "
+        f"verified. {M('--reset')} restores factory colors for all palettes or one selected palette.",
+        f"<b>Per-key themes</b> ({M('0x86')} read / {M('0x06')} write): 23 gradient themes from "
+        f"{M('aula-f75-hub')} (e.g. synthwave, cyberpunk, dracula, matrix, ocean, fire, galaxy, "
+        "nord, catppuccin, gruvbox, royal) computed from the geometry of 126 keys (80 with LEDs). "
+        "Applying a theme sets the custom effect (32) in the LED block (0x84/0x04, only byte 10 "
+        "changes) and writes the 378-byte table R×126, G×126, B×126, verified by read-back. "
+        f"{M('presets')} (or {M('preset')} without a name) only lists themes and needs no keyboard.",
+        "Lighting changes do not create ~/aula-backup/ copies; on read-back mismatch the script "
+        "exits with code 1.",
+        f"Source of the palette, theme and geometry code: {M('aula-f75-hub')} (MIT, © 2026 Baki "
+        f"Akyol) — see {M('THIRD-PARTY-LICENSES.md')}.",
+    ]))
 
     story.append(P("Appendix: sample output", h1))
     story.append(code("""
